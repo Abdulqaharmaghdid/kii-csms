@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+data/
+mobile/.buildozer/
+mobile/bin/
+*.apk
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.benchmarks/
+node_modules/
+.DS_Store
+Thumbs.db
