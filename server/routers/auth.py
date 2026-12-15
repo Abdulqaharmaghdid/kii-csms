@@ -6,11 +6,12 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import PasswordReset, User
-from ..schemas import ForgotIn, LoginIn, PasswordIn, ProfileIn, RecoveryIn, RegisterIn
+from ..schemas import ForgotIn, LoginIn, PasswordIn, ProfileIn, RecoveryIn, RegisterIn, TotpDisableIn, TotpEnableIn
 from ..security import create_token, current_user, hash_secret, normalize_answer, verify_secret
 from ..serializers import user_out
 from ..seed import cleanup_temporary_credential_files
 from ..services.activity import admins, audit, notify, notify_admins
+from ..services.totp import new_secret, provisioning_uri, verify_totp
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -28,6 +29,13 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
               f"IP: {ip} · device: {data.device}")
         db.commit()
         raise HTTPException(401, "Incorrect email or password")
+    if user.is_admin and user.totp_enabled:
+        if not data.otp:
+            raise HTTPException(401, "Two-factor authentication code required")
+        if not verify_totp(user.totp_secret, data.otp):
+            audit(db, "account", "login_2fa_failed", f"Incorrect two-factor code for {user.username}", user, f"IP: {ip}")
+            db.commit()
+            raise HTTPException(401, "Incorrect two-factor authentication code")
     if not user.is_active:
         audit(db, "account", "login_inactive", f"Inactive account sign-in attempt for {user.username}", user,
               f"IP: {ip} · device: {data.device}")
@@ -128,3 +136,40 @@ def change_recovery(data: RecoveryIn, user: User = Depends(current_user), db: Se
     audit(db, "account", "recovery_changed", f"{user.full_name} updated recovery question", user)
     db.commit()
     return {"ok": True}
+
+
+@router.post("/me/2fa/setup")
+def setup_totp(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not user.is_admin:
+        raise HTTPException(403, "Two-factor setup is currently available to administrators")
+    user.totp_secret = new_secret()
+    user.totp_enabled = False
+    db.commit()
+    return {"secret": user.totp_secret, "otpauth_url": provisioning_uri(user.username, user.totp_secret)}
+
+
+@router.post("/me/2fa/enable")
+def enable_totp(data: TotpEnableIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not user.totp_secret:
+        raise HTTPException(400, "Start two-factor setup first")
+    if not verify_totp(user.totp_secret, data.code):
+        raise HTTPException(400, "The authentication code is incorrect")
+    user.totp_enabled = True
+    user.token_version += 1
+    audit(db, "account", "2fa_enabled", f"{user.full_name} enabled two-factor authentication", user)
+    db.commit()
+    return {"ok": True, "token": create_token(user)}
+
+
+@router.post("/me/2fa/disable")
+def disable_totp(data: TotpDisableIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not verify_secret(data.password, user.password_hash):
+        raise HTTPException(400, "Password is incorrect")
+    if user.totp_enabled and not verify_totp(user.totp_secret, data.code):
+        raise HTTPException(400, "The authentication code is incorrect")
+    user.totp_enabled = False
+    user.totp_secret = ""  # nosec B105
+    user.token_version += 1
+    audit(db, "account", "2fa_disabled", f"{user.full_name} disabled two-factor authentication", user)
+    db.commit()
+    return {"ok": True, "token": create_token(user)}

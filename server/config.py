@@ -19,6 +19,13 @@ DEFAULT_ADMIN_EMAIL = os.environ.get("KII_ADMIN_EMAIL", "admin@kii.krd")
 DEFAULT_ADMIN_PASSWORD = os.environ.get("KII_ADMIN_PASSWORD")
 ENABLE_DOCS = os.environ.get("KII_ENABLE_DOCS", "0") == "1"
 CORS_ORIGINS = [o.strip() for o in os.environ.get("KII_CORS_ORIGINS", "").split(",") if o.strip()]
+SMTP_HOST = os.environ.get("KII_SMTP_HOST", "")
+SMTP_PORT = int(os.environ.get("KII_SMTP_PORT", "587"))
+SMTP_USERNAME = os.environ.get("KII_SMTP_USERNAME", "")
+SMTP_PASSWORD = os.environ.get("KII_SMTP_PASSWORD", "")
+SMTP_FROM = os.environ.get("KII_SMTP_FROM", "")
+TELEGRAM_TOKEN = os.environ.get("KII_TELEGRAM_TOKEN", "")
+TELEGRAM_CHAT_ID = os.environ.get("KII_TELEGRAM_CHAT_ID", "")
 
 ORG_NAME = "Kurdistan Innovation Institute"
 APP_NAME = "KII Central Store Management System"

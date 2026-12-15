@@ -66,3 +66,12 @@ def admin_user(user: User = Depends(current_user)) -> User:
     if not user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrator access required")
     return user
+
+
+def permission_user(permission: str):
+    """Allow administrators or users explicitly granted a granular permission."""
+    def dependency(user: User = Depends(current_user)) -> User:
+        if not user.is_admin and permission not in user.permission_set():
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "You do not have permission for this area")
+        return user
+    return dependency

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import qrcode
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -21,7 +21,9 @@ from .migrations import migrate
 from .models import User
 from .routers import activity, auth, inventory, projects, requests, users
 from .security import admin_user, current_user
+from .logging_config import setup_logging
 from .seed import harden_known_default_passwords, seed
+from .services.api_i18n import translate_error
 from .services.backup import backup_database
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -47,6 +49,8 @@ _RATE_RULES = {
 
 
 def create_app() -> FastAPI:
+    setup_logging()
+    logging.getLogger(__name__).info("Starting %s v%s", APP_NAME, __version__)
     Base.metadata.create_all(engine)
     try:
         backup_database()
@@ -83,6 +87,11 @@ def create_app() -> FastAPI:
     if CORS_ORIGINS:
         app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "DELETE"],
                            allow_headers=["Authorization", "Content-Type"], allow_credentials=False)
+
+    @app.exception_handler(HTTPException)
+    async def localized_http_exception(request: Request, exc: HTTPException):
+        detail = translate_error(exc.detail, request.headers.get("authorization"))
+        return JSONResponse({"detail": detail}, status_code=exc.status_code, headers=getattr(exc, "headers", None))
 
     @app.middleware("http")
     async def security_and_rate_limit(request: Request, call_next):

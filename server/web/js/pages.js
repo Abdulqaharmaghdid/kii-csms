@@ -57,7 +57,7 @@ const itemCols = () => [
   { k: "part_number", label: "Part number", strong: true, render: r => `<span class="mono">${esc(r.part_number)}</span>` },
   { k: "name", label: "Name" }, { k: "location", label: "Location" }, { k: "category", label: "Category" },
   { k: "qty", label: "Qty", num: true, render: r => `<b>${num(r.qty)}</b> <span class="muted small">${esc(r.unit)}</span>` },
-  ...(api.isAdmin ? [{ k: "supplier", label: "Supplier" }, { k: "cost", label: "Unit cost", num: true, render: r => money(r.cost) },
+  ...(api.can("inventory") ? [{ k: "supplier", label: "Supplier" }, { k: "cost", label: "Unit cost", num: true, render: r => money(r.cost) },
     { k: "value", label: "Value", num: true, render: r => money(r.value) }] : []),
   { k: "status", label: "Status", sortVal: r => r.qty - r.min_qty, render: stockChip },
   { k: "notes", label: "Notes", render: r => `<span class="muted">${esc(r.notes)}</span>` },
@@ -65,7 +65,10 @@ const itemCols = () => [
 async function inventory(el, { params, go, mobile }) {
   const body = head(el, "Inventory", "All items in the Central Store", `
     <button class="btn" id="exp"><span class="mdi mdi-tray-arrow-down"></span>Export</button>
-    ${api.isAdmin ? `<a class="btn primary" href="#/add-item"><span class="mdi mdi-plus"></span>Add item</a>` : ""}`);
+    <button class="btn" id="cards"><span class="mdi mdi-card-account-details-outline"></span>${t("feature.printCards")}</button>
+    <button class="btn" id="locmap"><span class="mdi mdi-map-marker-radius-outline"></span>${t("feature.locations")}</button>
+    ${api.can("inventory") ? `<button class="btn" id="stocktake"><span class="mdi mdi-clipboard-list-outline"></span>${t("feature.stockTake")}</button>` : ""}
+    ${api.can("inventory") ? `<a class="btn primary" href="#/add-item"><span class="mdi mdi-plus"></span>Add item</a>` : ""}`);
   const cats = await categories(true);
   body.innerHTML = `<div class="toolbar"><div class="input-ic grow" style="min-width:220px"><span class="mdi mdi-magnify"></span><input class="input" id="q" placeholder="Search part number, name, location, category, notes…" value="${esc(params.q || "")}"></div>
     <select class="input" id="cat" style="width:200px"><option value="">All categories</option>${cats.map(c => `<option value="${c.id}" ${params.cat == c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
@@ -75,14 +78,35 @@ async function inventory(el, { params, go, mobile }) {
   const load = async () => {
     rows = await safe(() => api.get("/items", { q: $("#q").value.trim(), category_id: $("#cat").value, low: $("#low").checked ? "true" : "" })) || [];
     const units = rows.reduce((a, r) => a + r.qty, 0);
-    $("#sum").textContent = `${rows.length} items · ${num(units)} units${api.isAdmin ? " · " + money(rows.reduce((a, r) => a + (r.value || 0), 0)) : ""}`;
+    $("#sum").textContent = `${rows.length} items · ${num(units)} units${api.can("inventory") ? " · " + money(rows.reduce((a, r) => a + (r.value || 0), 0)) : ""}`;
     table($("#tbl"), itemCols(), rows, { onRow: r => itemDetail(r, () => load()), empty: "No items match your search" });
   };
   $("#q").oninput = debounce(load); $("#cat").onchange = load; $("#low").onchange = load;
   $("#exp").onclick = e => exportMenu(e.currentTarget, "/items/export", "kii_inventory", () => ({ q: $("#q").value.trim(), category_id: $("#cat").value }),
-    () => printTable("KII Inventory List", ["Part #", "Name", "Qty", "Location", "Category", ...(api.isAdmin ? ["Supplier", "Cost", "Value"] : [])],
-      rows.map(r => [r.part_number, r.name, `${r.qty} ${r.unit}`, r.location, r.category, ...(api.isAdmin ? [r.supplier, money(r.cost), money(r.value)] : [])]),
+    () => printTable("KII Inventory List", ["Part #", "Name", "Qty", "Location", "Category", ...(api.can("inventory") ? ["Supplier", "Cost", "Value"] : [])],
+      rows.map(r => [r.part_number, r.name, `${r.qty} ${r.unit}`, r.location, r.category, ...(api.can("inventory") ? [r.supplier, money(r.cost), money(r.value)] : [])]),
       [`Total items: ${rows.length}`]));
+  $("#cards").onclick = () => download("/inventory/cards.pdf", "inventory_cards.pdf");
+  $("#locmap").onclick = async () => {
+    const rows = await safe(() => api.get("/item-locations")) || [];
+    modal({ title: t("feature.locations"), icon: "map-marker-radius-outline", wide: true, body: `<div class="location-map">${rows.map(r =>
+      `<div class="location-bin"><b>${esc(r.location)}</b><div class="muted small">${r.items} items · ${num(r.units)} units</div></div>`).join("") || `<div class="empty">No locations yet</div>`}</div>`,
+      actions: [{ label: t("common.close"), cls: "primary" }] });
+  };
+  const st = $("#stocktake", body);
+  if (st) st.onclick = async () => {
+    const items = await safe(() => api.get("/items", { limit: 1000 })) || [];
+    modal({ title: t("feature.stockTake"), icon: "clipboard-list-outline", wide: true, body: `<p class="muted small">Enter physically counted quantities. Blank rows are ignored.</p>
+      <div style="max-height:52vh;overflow:auto"><table class="t"><thead><tr><th>Item</th><th>System</th><th>${t("feature.counted")}</th><th>Note</th></tr></thead><tbody>
+      ${items.map(i => `<tr><td><b>${esc(i.name)}</b><div class="muted small mono">${esc(i.part_number)} · ${esc(i.location || "")}</div></td><td class="num">${i.qty}</td>
+        <td><input class="input" style="width:90px;height:34px" type="number" min="0" data-count="${i.id}"></td><td><input class="input" style="height:34px" data-note="${i.id}"></td></tr>`).join("")}</tbody></table></div>
+      <label class="check"><input type="checkbox" id="adjust">${t("feature.adjust")}</label>`,
+      actions: [{ label: t("common.cancel"), value: false }, { label: t("feature.runCount"), cls: "primary", onClick: async ov => {
+        const lines = $$("[data-count]", ov).map(x => ({ item_id: +x.dataset.count, counted_qty: +x.value, note: $(`[data-note="${x.dataset.count}"]`, ov).value.trim() })).filter(x => x.counted_qty >= 0 && $(`[data-count="${x.item_id}"]`, ov).value !== "");
+        if (!lines.length) { toast("No counts entered", "", "warn"); return false; }
+        const r = await safe(() => api.post("/stock-counts", { lines, adjust: $("#adjust", ov).checked }), t("feature.countResult"));
+        return !!r; } }] }).then(r => { if (r) load(); });
+  };
   await load();
 }
 
@@ -93,16 +117,26 @@ export async function itemDetail(it, onChange) {
       <div class="pill-row">${stockChip(it)}${chip(it.category || "Uncategorised", "pri")}${chip(it.location || "No location")}</div>
       <div class="kv"><span>Part number</span><b class="mono">${esc(it.part_number)}</b><span>Available</span><b>${num(it.qty)} ${esc(it.unit)}</b>
         <span>Minimum</span><span>${num(it.min_qty)} ${esc(it.unit)}</span><span>Location</span><span>${esc(it.location || "—")}</span>
-        ${api.isAdmin ? `<span>Supplier</span><span>${esc(it.supplier || "—")}</span><span>Unit cost</span><span>${money(it.cost)}</span><span>Stock value</span><b>${money(it.value)}</b>
+        ${api.can("inventory") ? `<span>Supplier</span><span>${esc(it.supplier || "—")}</span><span>Unit cost</span><span>${money(it.cost)}</span><span>Stock value</span><b>${money(it.value)}</b>
         <span>Added by</span><span>${esc(it.created_by || "—")} · ${esc(it.created_at || "")}</span>` : ""}
         <span>Updated</span><span>${esc(it.updated_at || "—")}</span><span>Notes</span><span>${esc(it.notes || "—")}</span></div>
       <div class="row" style="margin-top:6px"><span class="muted">Quantity</span><div class="stepper"><button data-s="-1">−</button><input id="rq" value="1" inputmode="numeric"><button data-s="1">+</button></div></div></div>
-      <div class="col"><div class="muted small">Barcode + QR label — print and stick on the shelf/bin</div>${url ? `<img class="label-img" src="${url}">` : ""}</div></div>`,
+      <div class="col">${it.photo_url ? `<img class="item-photo-lg" src="${it.photo_url}" alt="Item photo">` : ""}
+      ${api.can("inventory") ? `<label class="btn sm" style="align-self:flex-start"><span class="mdi mdi-camera-outline"></span>${t("feature.uploadPhoto")}<input type="file" accept="image/*" id="photo-file" hidden></label>` : ""}
+      <div class="muted small">Barcode + QR label — print and stick on the shelf/bin</div>${url ? `<img class="label-img" src="${url}">` : ""}</div></div>`,
     actions: [
-      ...(api.isAdmin ? [{ label: "Delete", icon: "delete-outline", cls: "ghost", value: "del" }, { label: "Edit", icon: "pencil-outline", value: "edit" }] : []),
+      ...(api.can("inventory") ? [{ label: "Delete", icon: "delete-outline", cls: "ghost", value: "del" }, { label: "Edit", icon: "pencil-outline", value: "edit" }] : []),
       { label: "Download label", icon: "qrcode", value: "label" },
       { label: "Add to request", icon: "cart-plus", cls: "primary", onClick: ov => { const q = Math.max(1, +$("#rq", ov).value || 1); if (q > it.qty) { toast("Not enough stock", `Only ${it.qty} available`, "warn"); return false; } cart.add(it, q); toast("Added to request", `${it.name} × ${q}`); return "cart"; } }],
-    onMount: ov => $$("[data-s]", ov).forEach(b => b.onclick = () => { const i = $("#rq", ov); i.value = Math.max(1, Math.min(it.qty || 1, (+i.value || 1) + +b.dataset.s)); }),
+    onMount: ov => {
+      $$("[data-s]", ov).forEach(b => b.onclick = () => { const i = $("#rq", ov); i.value = Math.max(1, Math.min(it.qty || 1, (+i.value || 1) + +b.dataset.s)); });
+      const pf = $("#photo-file", ov);
+      if (pf) pf.onchange = async () => {
+        if (!pf.files[0]) return;
+        const r = await safe(() => api.upload(`/items/${it.id}/photo`, pf.files[0]), "Photo saved");
+        if (r) { it.photo_url = r.photo_url; onChange && onChange(); }
+      };
+    },
   });
   if (res === "label") download(`/items/${it.id}/label.png`, `label_${it.part_number}.png`);
   if (res === "edit" && await itemForm(it)) onChange && onChange();
@@ -164,20 +198,20 @@ async function addItem(el) {
   };
 }
 async function categoriesPage(el) {
-  const body = head(el, "Categories", "Organise items into categories", api.isAdmin ? `<button class="btn primary" id="new"><span class="mdi mdi-plus"></span>New category</button>` : "");
+  const body = head(el, "Categories", "Organise items into categories", api.can("inventory") ? `<button class="btn primary" id="new"><span class="mdi mdi-plus"></span>New category</button>` : "");
   const edit = async c => {
     const r = await modal({ title: c ? "Edit category" : "New category", icon: "shape-outline", body: `<div class="col">${field("Name *", inp("name", { value: c?.name }))}
       ${field("Description", inp("description", { value: c?.description }))}${field("Colour", `<input type="color" class="input" id="color" value="${c?.color || "#714B67"}" style="padding:4px;width:90px">`)}</div>`,
       actions: [{ label: "Cancel", value: false }, { label: "Save", cls: "primary", onClick: async ov => !!(await safe(() => c ? api.put(`/categories/${c.id}`, vals(ov, ["name", "description", "color"])) : api.post("/categories", vals(ov, ["name", "description", "color"])), "Category saved")) }] });
     if (r) categoriesPage(el);
   };
-  if (api.isAdmin) $("#new").onclick = () => edit();
+  if (api.can("inventory")) $("#new").onclick = () => edit();
   const cats = await categories(true);
   body.innerHTML = cats.length ? `<div class="apps" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${cats.map((c, i) => `<div class="card cat-card" style="--c:${c.color || PALETTE[i % 8]}">
     <div class="row"><div class="ibadge" style="--c:${c.color || PALETTE[i % 8]}"><span class="mdi mdi-shape-outline"></span></div><div class="grow"><b style="font-size:1.1em">${esc(c.name)}</b><div class="muted small">${esc(c.description || "")}</div></div></div>
     <div class="row" style="margin-top:14px"><div><div class="muted small">Items</div><b style="font-size:1.4em">${c.item_count}</b></div><div style="margin-left:24px"><div class="muted small">Units</div><b style="font-size:1.4em">${num(c.total_qty)}</b></div>
     <div class="right row" style="gap:4px"><a class="icon-btn" href="#/inventory?cat=${c.id}" title="View items"><span class="mdi mdi-eye-outline"></span></a>
-    ${api.isAdmin ? `<button class="icon-btn" data-e="${c.id}" title="Edit"><span class="mdi mdi-pencil-outline"></span></button><button class="icon-btn" data-d="${c.id}" title="Delete"><span class="mdi mdi-delete-outline"></span></button>` : ""}</div></div></div>`).join("")}</div>`
+    ${api.can("inventory") ? `<button class="icon-btn" data-e="${c.id}" title="Edit"><span class="mdi mdi-pencil-outline"></span></button><button class="icon-btn" data-d="${c.id}" title="Delete"><span class="mdi mdi-delete-outline"></span></button>` : ""}</div></div></div>`).join("")}</div>`
     : `<div class="empty"><span class="mdi mdi-shape-outline"></span>No categories yet</div>`;
   $$("[data-e]", body).forEach(b => b.onclick = () => edit(cats.find(c => c.id == b.dataset.e)));
   $$("[data-d]", body).forEach(b => b.onclick = async () => { const c = cats.find(x => x.id == b.dataset.d);
@@ -258,7 +292,7 @@ export async function cancelReq(r) {
   return await confirmBox("Cancel request", `Cancel ${r.code}?`, { danger: true, ok: "Cancel request" }) && !!(await safe(() => api.post(`/requests/${r.id}/cancel`), "Request cancelled"));
 }
 export function requestActions(r) {
-  return r.status !== "pending" ? "" : api.isAdmin ? `<div class="row" style="margin-top:14px"><button class="btn bad" data-rej><span class="mdi mdi-close-circle-outline"></span>Reject</button>
+  return r.status !== "pending" ? "" : api.can("approvals") ? `<div class="row" style="margin-top:14px"><button class="btn bad" data-rej><span class="mdi mdi-close-circle-outline"></span>Reject</button>
     <button class="btn ok grow" data-app><span class="mdi mdi-check-circle-outline"></span>${r.kind === "return" ? "Accept and restock" : "Approve and issue"}</button></div>`
     : r.requester_username === api.user.username ? `<div class="row" style="margin-top:14px"><button class="btn" data-can><span class="mdi mdi-cancel"></span>Cancel ${r.kind === "return" ? "return" : "request"}</button></div>` : "";
 }
@@ -272,9 +306,9 @@ export async function showRequest(r, after) {
     onMount: (ov, close) => bindRequestActions(ov, r, () => { close(); after && after(); }) });
 }
 async function requestsPage(el, { params, mobile }) {
-  const tabs = api.isAdmin ? [["pending", "Pending approval"], ["history", "History"], ["mine", "My requests"]] : [["pending", "Pending"], ["history", "History"], ["all", "All"]];
+  const tabs = api.can("approvals") ? [["pending", "Pending approval"], ["history", "History"], ["mine", "My requests"]] : [["pending", "Pending"], ["history", "History"], ["all", "All"]];
   let tab = params.tab || "pending";
-  const body = head(el, api.isAdmin ? "Requests" : "My Requests", api.isAdmin ? "Approve or reject requests · stock is reduced automatically after approval" : "Track the status of your requests",
+  const body = head(el, api.can("approvals") ? "Requests" : "My Requests", api.can("approvals") ? "Approve or reject requests · stock is reduced automatically after approval" : "Track the status of your requests",
     `<div class="tabs" id="tabs">${tabs.map(([k, l]) => `<button data-t="${k}">${l}</button>`).join("")}</div><button class="btn" id="pr"><span class="mdi mdi-printer-outline"></span>Print</button>
      <a class="btn primary" href="#/${mobile ? "scan" : "request"}"><span class="mdi mdi-plus"></span>New request</a>`);
   body.innerHTML = `<div class="toolbar"><div class="input-ic grow"><span class="mdi mdi-magnify"></span><input class="input" id="q" placeholder="Filter by code, requester, item, project…"></div><span class="chip pri" id="cnt"></span></div>
@@ -289,7 +323,7 @@ async function requestsPage(el, { params, mobile }) {
     const q = $("#q").value.toLowerCase();
     const f = rows.filter(r => !q || [r.code, r.requester, r.summary, r.project].join(" ").toLowerCase().includes(q));
     $("#cnt").textContent = `${f.length} requests`;
-    table($("#tbl"), [{ k: "code", label: "Code", strong: true, render: r => `${esc(r.code)} <span class="chip ${r.kind === "return" ? "info" : "pri"}" style="font-size:.72em;padding:2px 6px">${r.kind === "return" ? "Return" : "Request"}</span>` }, ...(api.isAdmin ? [{ k: "requester", label: "Requester" }] : []), { k: "summary", label: "Items" },
+    table($("#tbl"), [{ k: "code", label: "Code", strong: true, render: r => `${esc(r.code)} <span class="chip ${r.kind === "return" ? "info" : "pri"}" style="font-size:.72em;padding:2px 6px">${r.kind === "return" ? "Return" : "Request"}</span>` }, ...(api.can("approvals") ? [{ k: "requester", label: "Requester" }] : []), { k: "summary", label: "Items" },
       { k: "total_qty", label: "Units", num: true }, { k: "project_code", label: "Project" }, { k: "status", label: "Status", render: r => statusChip(r.status) }, { k: "created_at", label: "Date" }],
       f, { onRow: show, selectedId: sel, empty: tab === "pending" ? "No pending requests 🎉" : "No requests", emptyIcon: "clipboard-check-outline" });
   };
@@ -310,7 +344,8 @@ async function requestsPage(el, { params, mobile }) {
 // ================= PROJECTS =================
 async function projectsPage(el, { mobile }) {
   const body = head(el, "Project Inventories", "Items issued to each project, quantities and costs",
-    `<button class="btn" id="exp"><span class="mdi mdi-tray-arrow-down"></span>Export</button>${api.isAdmin ? `<button class="btn primary" id="new"><span class="mdi mdi-plus"></span>New project</button>` : ""}`);
+    `<button class="btn" id="exp"><span class="mdi mdi-tray-arrow-down"></span>Export</button>
+    ${api.can("projects") ? `<button class="btn primary" id="new"><span class="mdi mdi-plus"></span>New project</button>` : ""}`);
   body.innerHTML = `<div class="col" style="gap:18px"><div class="card pad0 tablecard" id="tbl"></div><div id="det"></div></div>`;
   let rows = [], sel = null;
   const form = async p => {
@@ -328,33 +363,33 @@ async function projectsPage(el, { mobile }) {
     $("#det").innerHTML = `<div class="card"><div class="row"><h3 class="grow">${esc(p.code)} · ${esc(p.name)}</h3>${statusChip(p.status)}</div>
       <p class="muted">${esc(p.description || "")}${p.manager ? ` · Manager: ${esc(p.manager)}` : ""}</p>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:14px">
-        ${[["Item lines", p.item_lines], ["Issued qty", p.total_issued], ["Pending qty", p.total_pending], ["Requests", p.requests], ...(api.isAdmin ? [["Total cost", money(p.total_cost)], ["Budget", money(p.budget)]] : [])]
+        ${[["Item lines", p.item_lines], ["Issued qty", p.total_issued], ["Pending qty", p.total_pending], ["Requests", p.requests], ...(api.can("projects") ? [["Total cost", money(p.total_cost)], ["Budget", money(p.budget)]] : [])]
           .map(([l, v]) => `<div class="card flat" style="padding:12px"><div class="muted small">${l}</div><b style="font-size:1.35em">${v}</b></div>`).join("")}</div>
-      ${api.isAdmin && p.budget ? `<div class="muted small">Budget used ${p.budget_used_pct}%</div><div class="progress" style="margin:6px 0 14px"><i style="width:${Math.min(100, p.budget_used_pct)}%"></i></div>` : ""}
+      ${api.can("projects") && p.budget ? `<div class="muted small">Budget used ${p.budget_used_pct}%</div><div class="progress" style="margin:6px 0 14px"><i style="width:${Math.min(100, p.budget_used_pct)}%"></i></div>` : ""}
       <div class="row" style="margin-bottom:14px;align-items:flex-start"><img src="/api/qr.png?data=${encodeURIComponent(p.code)}" alt="Project QR code" style="width:96px;height:96px;border-radius:12px;border:1px solid var(--line);background:#fff">
         <div class="muted small">Project QR code — print or show this code so users can scan it in the request/return forms.</div></div>
-      <div id="pit"></div>${api.isAdmin ? `<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="pd"><span class="mdi mdi-delete-outline"></span>Delete</button><button class="btn" id="pe"><span class="mdi mdi-pencil-outline"></span>Edit</button></div>` : ""}</div>`;
+      <div id="pit"></div>${api.can("projects") ? `<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="pd"><span class="mdi mdi-delete-outline"></span>Delete</button><button class="btn" id="pcards"><span class="mdi mdi-card-account-details-outline"></span>Cards</button><button class="btn" id="pe"><span class="mdi mdi-pencil-outline"></span>Edit</button></div>` : ""}</div>`;
     table($("#pit"), [{ k: "part_number", label: "Part #", strong: true }, { k: "name", label: "Item" }, { k: "issued_qty", label: "Issued", num: true }, { k: "pending_qty", label: "Pending", num: true },
-      ...(api.isAdmin ? [{ k: "unit_cost", label: "Unit cost", num: true, render: r => money(r.unit_cost) }, { k: "total_cost", label: "Total", num: true, render: r => money(r.total_cost) }] : [])],
+      ...(api.can("projects") ? [{ k: "unit_cost", label: "Unit cost", num: true, render: r => money(r.unit_cost) }, { k: "total_cost", label: "Total", num: true, render: r => money(r.total_cost) }] : [])],
       p.items, { empty: "No items issued to this project yet" });
-    if (api.isAdmin) { $("#pe").onclick = () => form(p); $("#pd").onclick = async () => { if (await confirmBox("Delete project", `Delete ${p.code}? Only projects with no requests can be deleted; otherwise close the project instead.`, { danger: true, ok: "Delete" }) && await safe(() => api.del(`/projects/${p.id}`), "Project deleted")) { sel = null; load(); } }; }
+    if (api.can("projects")) { $("#pcards").onclick = () => download(`/projects/${p.id}/cards.pdf`, `project_${p.code}_cards.pdf`); $("#pe").onclick = () => form(p); $("#pd").onclick = async () => { if (await confirmBox("Delete project", `Delete ${p.code}? Only projects with no requests can be deleted; otherwise close the project instead.`, { danger: true, ok: "Delete" }) && await safe(() => api.del(`/projects/${p.id}`), "Project deleted")) { sel = null; load(); } }; }
     if (mobile) $("#det").scrollIntoView({ behavior: "smooth" });
   };
   const load = async () => {
     rows = await safe(() => api.get("/projects")) || [];
     table($("#tbl"), [{ k: "code", label: "Project ID", strong: true }, { k: "name", label: "Name" }, { k: "status", label: "Status", render: r => statusChip(r.status) },
-      { k: "item_lines", label: "Items", num: true }, { k: "total_issued", label: "Issued", num: true }, ...(api.isAdmin ? [{ k: "total_cost", label: "Cost", num: true, render: r => money(r.total_cost) }] : [])],
+      { k: "item_lines", label: "Items", num: true }, { k: "total_issued", label: "Issued", num: true }, ...(api.can("projects") ? [{ k: "total_cost", label: "Cost", num: true, render: r => money(r.total_cost) }] : [])],
       rows, { onRow: show, selectedId: sel, empty: "No projects yet", emptyIcon: "briefcase-outline" });
     const cur = rows.find(r => r.id === sel) || (!mobile && rows[0]); if (cur) show(cur); else $("#det").innerHTML = "";
   };
-  if (api.isAdmin) $("#new").onclick = () => form();
+  if (api.can("projects")) $("#new").onclick = () => form();
   $("#exp").onclick = e => { const p = rows.find(r => r.id === sel); if (!p) return toast("Select a project first", "", "warn"); exportMenu(e.currentTarget, `/projects/${p.id}/export`, `project_${p.code}`); };
   await load();
 }
 
 // ================= HISTORY =================
 async function historyPage(el) {
-  const tabs = [["requests", "Requests"], ...(api.isAdmin ? [["inventory", "Inventory"], ["accounts", "Accounts"], ["events", "Account events"]] : [])];
+  const tabs = [["requests", "Requests"], ...(api.can("history") ? [["inventory", "Inventory"], ["accounts", "Accounts"], ["events", "Account events"]] : [])];
   let tab = "requests";
   const body = head(el, "History", "Complete audit trail of the store", `<div class="tabs" id="tabs">${tabs.map(([k, l]) => `<button data-t="${k}">${l}</button>`).join("")}</div><button class="btn" id="pr"><span class="mdi mdi-printer-outline"></span>Print</button>`);
   body.innerHTML = `<div class="toolbar"><div class="input-ic grow"><span class="mdi mdi-magnify"></span><input class="input" id="q" placeholder="Filter…"></div><span class="chip pri" id="cnt"></span></div><div class="card pad0 tablecard" id="tbl"></div>`;
@@ -387,12 +422,14 @@ async function usersPage(el) {
     const r = await modal({ title: u ? `Edit ${u.full_name}` : "New account", icon: "account-edit-outline", body: `<div class="grid2">
       ${field("Full name *", inp("full_name", { value: u?.full_name }))}${field("Email *", inp("username", { value: u?.username, attrs: u ? "disabled" : "" }))}
       ${field("Role", `<select class="input" id="role"><option value="user">User</option><option value="admin" ${u?.role === "admin" ? "selected" : ""}>Administrator</option></select>`)}
+      ${field("Custom permissions", `<div class="row wrap" style="gap:8px;padding-top:7px">${[["inventory","Inventory"],["projects","Projects"],["approvals","Approvals"],["accounts","Accounts"],["history","History"]].map(([k,l]) => `<label class="check" style="min-height:30px"><input type="checkbox" data-perm="${k}" ${u?.permissions?.includes(k) ? "checked" : ""}>${l}</label>`).join("")}</div>`)}
       ${field(t("auth.department"), inp("department", { value: u?.department }))}${field(t("auth.phone"), inp("phone", { value: u?.phone }))}
       ${field(u ? "New password (optional)" : "Password *", inp("password", { type: "password", ph: "At least 8 characters, letters and numbers", icon: "lock-outline" }))}
       ${u ? field("Status", `<label class="check" style="height:42px"><input type="checkbox" id="is_active" ${u.is_active ? "checked" : ""}>Active (can sign in)</label>`) : ""}</div>`,
       actions: [{ label: "Cancel", value: false }, { label: "Save", cls: "primary", onClick: async ov => {
         const v = vals(ov, ["full_name", "username", "role", "department", "phone", "password", ...(u ? ["is_active"] : [])]);
-        if (u) { const p = { full_name: v.full_name, role: v.role, department: v.department, phone: v.phone, is_active: v.is_active }; if (v.password) p.new_password = v.password;
+        v.permissions = $$("[data-perm]", ov).filter(x => x.checked).map(x => x.dataset.perm);
+        if (u) { const p = { full_name: v.full_name, role: v.role, department: v.department, phone: v.phone, is_active: v.is_active, permissions: v.permissions }; if (v.password) p.new_password = v.password;
           return !!(await safe(() => api.put(`/users/${u.id}`, p), "Account updated")); }
         return !!(await safe(() => api.post("/users", v), "Account created")); } }], onMount: ov => bindEyes(ov) });
     if (r) load();
@@ -400,7 +437,7 @@ async function usersPage(el) {
   const draw = () => {
     const q = $("#q").value.toLowerCase(); const f = rows.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q)); $("#cnt").textContent = `${f.length} records`;
     if (tab === "accounts") table($("#tbl"), [{ k: "full_name", label: "Name", strong: true, render: r => `<div class="row"><div class="avatar" style="width:30px;height:30px;font-size:11px">${initials(r.full_name)}</div>${esc(r.full_name)}</div>` },
-      { k: "username", label: "Email" }, { k: "role", label: "Role", render: r => chip(r.role === "admin" ? "Admin" : "User", r.role === "admin" ? "gold" : "info") }, { k: "department", label: "Department" },
+      { k: "username", label: "Email" }, { k: "role", label: "Role", render: r => `${chip(r.role === "admin" ? "Admin" : "User", r.role === "admin" ? "gold" : "info")}${(r.permissions || []).map(x => chip(x, "pri")).join(" ")}` }, { k: "department", label: "Department" },
       { k: "phone", label: "Phone" }, { k: "is_active", label: "Status", render: r => r.is_active ? chip("Active", "ok") : chip("Awaiting activation", "warn") }, { k: "last_login", label: "Last login", render: r => esc(r.last_login || "never") },
       { k: "act", label: "", sort: false, render: r => `${r.is_active ? "" : `<button class="btn sm ok" data-act="${r.id}">Activate</button>`} <button class="btn sm" data-ed="${r.id}"><span class="mdi mdi-pencil-outline"></span></button> <button class="btn sm bad" data-del="${r.id}"><span class="mdi mdi-delete-outline"></span></button>` }], f, { empty: "No accounts" });
     else table($("#tbl"), [{ k: "full_name", label: "Name", strong: true }, { k: "username", label: "Email" }, { k: "question", label: "Question" },
@@ -438,7 +475,7 @@ async function notificationsPage(el, { go, refresh }) {
       ${n.is_read ? "" : `<button class="btn sm ghost" data-rd="${n.id}"><span class="mdi mdi-check"></span>${t("notifications.read")}</button>`}</div></div>`).join("")
       : `<div class="empty"><span class="mdi mdi-bell-check-outline"></span>${t("notifications.caughtUp")}</div>`;
     $$("[data-rd]", body).forEach(b => b.onclick = async () => { await safe(() => api.post(`/notifications/${b.dataset.rd}/read`)); load(); });
-    $$("[data-open]", body).forEach(b => b.onclick = async () => { await safe(() => api.post(`/notifications/${b.dataset.open}/read`)); api.isAdmin ? go("requests", { tab: "pending" }) : go("status"); });
+    $$("[data-open]", body).forEach(b => b.onclick = async () => { await safe(() => api.post(`/notifications/${b.dataset.open}/read`)); api.can("approvals") ? go("requests", { tab: "pending" }) : go("status"); });
   };
   $$("#tabs button").forEach(b => b.onclick = () => { only = b.dataset.t === "1"; load(); });
   $("#ra").onclick = async () => { await safe(() => api.post("/notifications/read-all"), t("notifications.marked")); load(); };
@@ -460,14 +497,19 @@ async function settingsPage(el, { refresh }) {
     ${field(t("settings.fontSize"), `<select class="input" id="fs">${[["small", t("settings.small")], ["normal", t("settings.normal")], ["large", t("settings.large")]].map(([k, l]) => `<option value="${k}" ${prefs.fs === k ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
     ${field(t("settings.tableDensity"), `<select class="input" id="dn">${[["comfortable", t("settings.comfortable")], ["compact", t("settings.compact")]].map(([k, l]) => `<option value="${k}" ${prefs.density === k ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
     ${field(t("settings.popups"), `<label class="check" style="height:42px"><input type="checkbox" id="pp" ${prefs.popups ? "checked" : ""}>${t("settings.popupsText")}</label>`)}</div>
-    <div class="row" style="margin-top:12px"><button class="btn" id="bn"><span class="mdi mdi-bell-ring-outline"></span>${t("settings.enableNotifications")}</button></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="bn"><span class="mdi mdi-bell-ring-outline"></span>${t("settings.enableNotifications")}</button><button class="btn gold" id="pwa"><span class="mdi mdi-cellphone-arrow-down"></span>${t("feature.pwaInstall")}</button></div></div>
     <div class="card"><div class="card-h"><h3>Phone access</h3></div><div class="row wrap" style="gap:24px;align-items:flex-start">
       <img src="/api/qr.png?data=${encodeURIComponent(phoneUrl)}" style="width:170px;height:170px;border-radius:14px;border:1px solid var(--line);background:#fff">
       <div class="col grow" style="min-width:240px"><p style="margin:0">Scan this QR code with a phone on the same Wi-Fi to open the store app. Sign in with the same account.</p>
       <div class="kv"><span>Phone address</span><b class="mono">${esc(phoneUrl)}</b><span>PC address</span><span class="mono">${esc(info.http_url || location.origin)}</span><span>This browser</span><span class="mono">${esc(location.origin)}</span><span>Version</span><span>${esc(info.version || "")}</span></div>
       <p class="muted small" style="margin:0">Use the <b>https://</b> address on phones so the camera scanner works. The first time, the browser warns about the certificate — tap <i>Advanced → Proceed</i>. Then use the browser menu → <i>Add to Home screen</i> to install it like an app.</p></div></div></div></div>`;
   $$("[data-th]", body).forEach(opt => opt.onclick = () => { prefs.theme = opt.dataset.th; savePrefs(); $$("[data-th]", body).forEach(x => x.classList.toggle("on", x === opt)); toast(t("settings.themeApplied"), opt.textContent.trim()); });
-  $("#langset").onchange = e => { prefs.lang = e.target.value; savePrefs(); setLanguage(e.target.value); toast(t("settings.languageChanged"), "", "ok"); };
+  $("#langset").onchange = async e => {
+    prefs.lang = e.target.value; savePrefs(); setLanguage(e.target.value);
+    if (api.token) await safe(() => api.put("/auth/me", { language: e.target.value }));
+    toast(t("settings.languageChanged"), "", "ok");
+  };
+  $("#pwa").onclick = () => window.kiiPromptInstall?.();
   $("#fs").onchange = e => { prefs.fs = e.target.value; savePrefs(); };
   $("#dn").onchange = e => { prefs.density = e.target.value; savePrefs(); refresh(); };
   $("#pp").onchange = e => { prefs.popups = e.target.checked; savePrefs(); };
@@ -489,7 +531,10 @@ async function accountPage(el, { logout }) {
       <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn primary" id="cp"><span class="mdi mdi-key-change"></span>${t("account.changePassword")}</button></div></div>
     <div class="card"><div class="card-h"><h3>${t("auth.recoveryQuestion")}</h3></div><div class="grid2">${field(t("account.question"), `<select class="input" id="rq">${Q.map(q => `<option ${u.recovery_question === q ? "selected" : ""}>${q}</option>`).join("")}</select>`, "", "span2")}
       ${field(t("account.answer"), inp("ra"))}${field(t("account.currentPassword"), inp("rcur", { type: "password", icon: "lock-outline" }))}</div>
-      <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn primary" id="sr"><span class="mdi mdi-shield-key-outline"></span>${t("account.saveRecovery")}</button></div></div></div>
+      <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn primary" id="sr"><span class="mdi mdi-shield-key-outline"></span>${t("account.saveRecovery")}</button></div></div>
+    ${api.isAdmin ? `<div class="card"><div class="card-h"><h3>${t("account.2fa")}</h3><span class="chip ${u.totp_enabled ? "ok" : "warn"}">${u.totp_enabled ? t("account.2faEnabled") : t("account.2faDisabled")}</span></div>
+      <p class="muted" style="margin-top:0">${t("account.2faDesc")}</p>
+      <button class="btn ${u.totp_enabled ? "bad" : "primary"}" id="tfa"><span class="mdi mdi-shield-key-outline"></span>${u.totp_enabled ? t("account.2faDisable") : t("account.2faSetup")}</button></div>` : ""}</div>
     <div class="card sticky center"><div class="avatar lg" style="margin:6px auto 12px">${initials(u.full_name)}</div><h3>${esc(u.full_name)}</h3><div class="muted">${esc(u.username)}</div>
       <div style="margin:10px 0">${chip(u.role === "admin" ? t("auth.administrator") : t("auth.storeUser"), u.role === "admin" ? "gold" : "info")}</div>
       <div class="kv" style="text-align:left;margin-top:14px"><span>${t("auth.department")}</span><span>${esc(u.department || "—")}</span><span>${t("account.memberSince")}</span><span>${esc(u.created_at)}</span><span>${t("account.lastLogin")}</span><span>${esc(u.last_login || "—")}</span></div>
@@ -500,6 +545,27 @@ async function accountPage(el, { logout }) {
     const r = await safe(() => api.put("/auth/me/password", { current_password: v.cur, new_password: v.np }), t("account.passwordChanged"));
     if (r) { if (r.token) api.setSession(r.token, { ...api.user, must_change_password: false }, !!localStorage.getItem("kii.token")); ["cur", "np", "np2"].forEach(i => $("#" + i).value = ""); } };
   $("#sr").onclick = () => safe(() => api.put("/auth/me/recovery", { current_password: $("#rcur").value, recovery_question: $("#rq").value, recovery_answer: $("#ra").value.trim() }), t("account.recoverySaved"));
+  if ($("#tfa", body)) $("#tfa").onclick = async () => {
+    if (!u.totp_enabled) {
+      const setup = await safe(() => api.post("/auth/me/2fa/setup"));
+      if (!setup) return;
+      const ok = await modal({ title: t("account.2faSetup"), icon: "shield-key-outline", wide: true, body: `<div class="center">
+        <img src="/api/qr.png?data=${encodeURIComponent(setup.otpauth_url)}" style="width:210px;height:210px;background:#fff;border-radius:12px;border:1px solid var(--line)">
+        <p>${t("account.2faScan")}</p><div class="kv" style="text-align:left"><span>${t("account.2faSecret")}</span><b class="mono">${esc(setup.secret)}</b></div>
+        ${field(t("account.2faCode"), inp("tcode", { ph: "123456", attrs: 'inputmode="numeric" autocomplete="one-time-code"' }))}</div>`,
+        actions: [{ label: t("common.cancel"), value: false }, { label: t("account.2faEnable"), cls: "primary", onClick: async ov => {
+          const r = await safe(() => api.post("/auth/me/2fa/enable", { code: $("#tcode", ov).value.trim() }));
+          if (r) { api.setSession(r.token, { ...api.user, totp_enabled: true }, !!localStorage.getItem("kii.token")); toast(t("account.2faOn")); return true; } return false; } }] });
+      if (ok) accountPage(el, { logout });
+    } else {
+      const ok = await modal({ title: t("account.2faDisable"), icon: "shield-off-outline", color: "var(--bad)", body: `<div class="col">
+        ${field(t("account.currentPassword"), inp("tpw", { type: "password", icon: "lock-outline" }))}${field(t("account.2faCode"), inp("tcode", { ph: "123456", attrs: 'inputmode="numeric"' }))}</div>`,
+        actions: [{ label: t("common.cancel"), value: false }, { label: t("account.2faDisable"), cls: "bad", onClick: async ov => {
+          const r = await safe(() => api.post("/auth/me/2fa/disable", { password: $("#tpw", ov).value, code: $("#tcode", ov).value.trim() }));
+          if (r) { api.setSession(r.token, { ...api.user, totp_enabled: false }, !!localStorage.getItem("kii.token")); toast(t("account.2faOff")); return true; } return false; } }] });
+      if (ok) accountPage(el, { logout });
+    }
+  };
   $("#lo").onclick = logout;
 }
 

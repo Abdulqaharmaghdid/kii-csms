@@ -23,7 +23,7 @@ async function home(el, { go }) {
 }
 export const reqCard = r => `<div class="m-card" data-req="${r.id}"><div class="row"><b>${esc(r.code)}</b><span class="right">${statusChip(r.status)}</span></div>
   <div style="margin:6px 0">${esc(r.summary)}</div><div class="muted small">${api.isAdmin ? esc(r.requester) + " · " : ""}${esc(r.project_code || "No project")} · ${esc(r.created_at)}</div>
-  ${api.isAdmin && r.status === "pending" ? `<div class="row" style="margin-top:10px"><button class="btn bad sm" data-qr="${r.id}"><span class="mdi mdi-close"></span>Reject</button><button class="btn ok sm grow" data-qa="${r.id}"><span class="mdi mdi-check"></span>Approve</button></div>` : ""}</div>`;
+  ${api.can("approvals") && r.status === "pending" ? `<div class="row" style="margin-top:10px"><button class="btn bad sm" data-qr="${r.id}"><span class="mdi mdi-close"></span>Reject</button><button class="btn ok sm grow" data-qa="${r.id}"><span class="mdi mdi-check"></span>Approve</button></div>` : ""}</div>`;
 export function bindReqCards(root, rows, after) {
   $$("[data-req]", root).forEach(c => c.onclick = e => { if (e.target.closest("button")) return; showRequest(rows.find(r => r.id == c.dataset.req), after); });
   $$("[data-qa], [data-qr]", root).forEach(b => b.onclick = async () => {

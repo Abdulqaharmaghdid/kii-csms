@@ -1,5 +1,7 @@
 /* KII Central Store — luxury Odoo-inspired design system (desktop + mobile) */
 @font-face { font-family: "Inter"; src: url("../fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Noto Naskh Arabic"; src: url("../fonts/noto-naskh-arabic-400.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Noto Naskh Arabic"; src: url("../fonts/noto-naskh-arabic-700.ttf") format("truetype"); font-weight: 700; font-display: swap; }
 
 :root, [data-theme="plum"] {
   --primary: #714B67; --primary-2: #8E5E80; --primary-ink: #fff;
@@ -51,6 +53,36 @@ h1, h2, h3, h4 { margin: 0; letter-spacing: -.01em; }
 .grow { flex: 1; } .row { display: flex; align-items: center; gap: 10px; } .wrap { flex-wrap: wrap; }
 .col { display: flex; flex-direction: column; gap: 12px; } .right { margin-left: auto; } .center { text-align: center; }
 .gold { color: var(--accent); }
+
+
+[dir="rtl"] body, [dir="rtl"] input, [dir="rtl"] textarea, [dir="rtl"] select, [dir="rtl"] button { font-family: "Noto Naskh Arabic", "Inter", "Segoe UI", system-ui, sans-serif; }
+[dir="rtl"] body { font-size: 15px; letter-spacing: 0; }
+.btn:focus-visible, .icon-btn:focus-visible, .input:focus-visible, a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 78%, white); outline-offset: 2px;
+}
+.onboard { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.onboard-step { border: 1px solid var(--line); border-radius: 16px; padding: 18px 12px; text-align: center; background: var(--surface-2); }
+.onboard-step b { width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+.onboard-step .mdi { display: block; font-size: 38px; color: var(--primary); margin: 12px 0 7px; }
+.onboard-step p { margin: 0; line-height: 1.45; }
+.success-box { text-align: center; padding: 12px 4px; }
+.success-box>.mdi { font-size: 74px; color: var(--ok); }
+.success-box h2 { font-size: 2.1rem; margin: 6px 0; color: var(--ok); }
+.success-box p { line-height: 1.55; }
+.frequent-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(118px,1fr)); gap: 10px; }
+.frequent-item { border: 1px solid var(--line); border-radius: 16px; padding: 12px 8px; background: var(--surface-2); color: var(--text); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 112px; font: inherit; }
+.frequent-item:hover { border-color: var(--primary); transform: translateY(-1px); }
+.frequent-item img { width: 62px; height: 62px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
+.frequent-item>.mdi { font-size: 42px; color: var(--primary); }
+.frequent-item b { font-size: .92em; text-align: center; line-height: 1.2; }
+.frequent-item small { color: var(--muted); }
+.item-preview-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.item-preview-row img { width: 54px; height: 54px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
+.item-photo-lg { width: 100%; max-height: 260px; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); background: var(--bg-2); }
+.location-map { display: grid; grid-template-columns: repeat(auto-fill,minmax(170px,1fr)); gap: 10px; }
+.location-bin { border: 1px solid var(--line); border-left: 5px solid var(--primary); border-radius: 13px; padding: 12px; background: var(--surface-2); }
+[dir="rtl"] .location-bin { border-left-width: 1px; border-right: 5px solid var(--primary); }
+@media (max-width: 700px) { .onboard { grid-template-columns: 1fr; } .onboard-step { min-height: 108px; } }
 
 /* ---------- buttons ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 11px;

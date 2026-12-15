@@ -23,6 +23,8 @@ export const api = {
   user: JSON.parse(localStorage.getItem("kii.user") || "null"),
   online: true,
   get isAdmin() { return this.user?.role === "admin"; },
+  can(permission) { return this.isAdmin || (this.user?.permissions || []).includes(permission); },
+  get hasStaffAccess() { return this.isAdmin || !!(this.user?.permissions || []).length; },
   async req(method, path, body, { raw = false, params } = {}) {
     let url = "/api" + path;
     if (params) {
@@ -48,9 +50,15 @@ export const api = {
   put(p, b = {}) { return this.req("PUT", p, b); },
   del(p) { return this.req("DELETE", p); },
   blob(p, params) { return this.req("GET", p, undefined, { raw: true, params }); },
-  async login(username, password, remember = true) {
+  async upload(p, file) {
+    const fd = new FormData(); fd.append("file", file);
+    const r = await fetch("/api" + p, { method: "POST", headers: this.token ? { Authorization: "Bearer " + this.token } : {}, body: fd });
+    if (!r.ok) { let msg = r.statusText; try { msg = (await r.json()).detail || msg; } catch (e) {} throw new ApiError(msg, r.status); }
+    return r.json();
+  },
+  async login(username, password, remember = true, otp = "") {
     const device = matchMedia("(max-width: 860px)").matches ? "mobile" : "pc";
-    const d = await this.post("/auth/login", { username, password, device });
+    const d = await this.post("/auth/login", { username, password, otp, device });
     this.setSession(d.token, d.user, remember);
     return d.user;
   },
@@ -108,7 +116,7 @@ export function modal({ title, icon = "information-outline", color, body = "", w
   return new Promise(resolve => {
     const ov = document.createElement("div");
     ov.className = "overlay";
-    ov.innerHTML = `<div class="modal ${wide ? "wide" : ""}" role="dialog">
+    ov.innerHTML = `<div class="modal ${wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="modal-h"><div class="ibadge" style="--c:${color || "var(--primary)"}"><span class="mdi mdi-${icon}"></span></div><h3 class="grow">${esc(title)}</h3>
       <button class="icon-btn" data-x><span class="mdi mdi-close"></span></button></div>
       <div class="modal-b">${body}</div>
@@ -249,3 +257,4 @@ export function exportMenu(btn, endpoint, base, paramsFn = () => ({}), printFn) 
   ]);
 }
 export async function blobUrl(path) { const b = await api.blob(path); return URL.createObjectURL(b); }
+export const vibrate = (ms = 25) => navigator.vibrate?.(ms);

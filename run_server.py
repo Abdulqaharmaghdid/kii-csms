@@ -102,7 +102,7 @@ async def serve(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--http-host", default="127.0.0.1", help="HTTP bind address (use 0.0.0.0 only on a trusted LAN)")
-    ap.add_argument("--https-host", default="0.0.0.0", help="HTTPS bind address")
+    ap.add_argument("--https-host", default="0.0.0.0", help="HTTPS bind address")  # nosec B104
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--https-port", type=int, default=8443)
     ap.add_argument("--no-http", action="store_true")

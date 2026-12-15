@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import Item, Project, RequestLine, StoreRequest, User
 from ..schemas import DecisionIn, RequestIn
-from ..security import admin_user, current_user
+from ..security import current_user, permission_user
 from ..serializers import request_out
 from ..services.activity import audit, notify, notify_admins
 
@@ -206,7 +206,7 @@ def _claim_pending(db: Session, rid: int) -> StoreRequest:
 
 
 @router.post("/{rid}/approve")
-def approve(rid: int, data: DecisionIn, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+def approve(rid: int, data: DecisionIn, me: User = Depends(permission_user("approvals")), db: Session = Depends(get_db)):
     with _INVENTORY_MOVEMENT_LOCK:
         return _approve(rid, data, me, db)
 
@@ -269,7 +269,7 @@ def _approve(rid: int, data: DecisionIn, me: User, db: Session):
 
 
 @router.post("/{rid}/reject")
-def reject(rid: int, data: DecisionIn, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+def reject(rid: int, data: DecisionIn, me: User = Depends(permission_user("approvals")), db: Session = Depends(get_db)):
     req = _request_or_404(db, rid)
     if req.status != "pending":
         raise HTTPException(409, f"Request already {req.status}")

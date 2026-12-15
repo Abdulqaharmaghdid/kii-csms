@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, column, func
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -13,6 +14,7 @@ def now() -> datetime:
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (Index("ux_users_username_lower", func.lower(column("username")), unique=True),)
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(120), unique=True, index=True)
     full_name: Mapped[str] = mapped_column(String(120))
@@ -28,6 +30,13 @@ class User(Base):
     created_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     last_login: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    language: Mapped[str] = mapped_column(String(8), default="en")
+    totp_secret: Mapped[str] = mapped_column(String(64), default="")
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    permissions: Mapped[str] = mapped_column(String(500), default="")
+
+    def permission_set(self) -> set[str]:
+        return {p.strip() for p in self.permissions.split(",") if p.strip()}
 
     created_by: Mapped[Optional["User"]] = relationship(remote_side=[id])
 
@@ -38,6 +47,7 @@ class User(Base):
 
 class Category(Base):
     __tablename__ = "categories"
+    __table_args__ = (Index("ux_categories_name_lower", func.lower(column("name")), unique=True),)
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(120), unique=True)
     description: Mapped[str] = mapped_column(String(250), default="")
@@ -52,7 +62,8 @@ class Item(Base):
     __table_args__ = (
         CheckConstraint("qty >= 0", name="ck_items_qty_nonnegative"),
         CheckConstraint("min_qty >= 0", name="ck_items_min_qty_nonnegative"),
-        CheckConstraint("cost >= 0", name="ck_items_cost_nonnegative"),
+        CheckConstraint("cost_cents >= 0", name="ck_items_cost_cents_nonnegative"),
+        Index("ux_items_part_number_lower", func.lower(column("part_number")), unique=True),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     part_number: Mapped[str] = mapped_column(String(80), unique=True, index=True)
@@ -62,12 +73,26 @@ class Item(Base):
     unit: Mapped[str] = mapped_column(String(20), default="pcs")
     location: Mapped[str] = mapped_column(String(120), default="")
     supplier: Mapped[str] = mapped_column(String(160), default="")
-    cost: Mapped[float] = mapped_column(Float, default=0.0)
+    cost_cents: Mapped[int] = mapped_column(Integer, default=0)
     notes: Mapped[str] = mapped_column(Text, default="")
     category_id: Mapped[Optional[int]] = mapped_column(ForeignKey("categories.id"), nullable=True)
     created_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+    photo_path: Mapped[str] = mapped_column(String(300), default="")
+
+    @hybrid_property
+    def cost(self) -> float:
+        return (self.cost_cents or 0) / 100
+
+    @cost.setter
+    def cost(self, value) -> None:
+        self.cost_cents = int(round(float(value or 0) * 100))
+
+    @cost.expression
+    def cost(cls):
+        return cls.cost_cents / 100.0
 
     category: Mapped[Optional[Category]] = relationship(back_populates="items")
     created_by: Mapped[Optional[User]] = relationship()
@@ -75,13 +100,28 @@ class Item(Base):
 
 class Project(Base):
     __tablename__ = "projects"
-    __table_args__ = (CheckConstraint("budget >= 0", name="ck_projects_budget_nonnegative"),)
+    __table_args__ = (
+        CheckConstraint("budget_cents >= 0", name="ck_projects_budget_cents_nonnegative"),
+        Index("ux_projects_code_upper", func.upper(column("code")), unique=True),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(60), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     manager: Mapped[str] = mapped_column(String(120), default="")
-    budget: Mapped[float] = mapped_column(Float, default=0.0)
+    budget_cents: Mapped[int] = mapped_column(Integer, default=0)
+
+    @hybrid_property
+    def budget(self) -> float:
+        return (self.budget_cents or 0) / 100
+
+    @budget.setter
+    def budget(self, value) -> None:
+        self.budget_cents = int(round(float(value or 0) * 100))
+
+    @budget.expression
+    def budget(cls):
+        return cls.budget_cents / 100.0
     status: Mapped[str] = mapped_column(String(20), default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
@@ -126,7 +166,19 @@ class RequestLine(Base):
     item_name: Mapped[str] = mapped_column(String(200))
     location: Mapped[str] = mapped_column(String(120), default="")
     qty: Mapped[int] = mapped_column(Integer)
-    unit_cost: Mapped[float] = mapped_column(Float, default=0.0)
+    unit_cost_cents: Mapped[int] = mapped_column(Integer, default=0)
+
+    @hybrid_property
+    def unit_cost(self) -> float:
+        return (self.unit_cost_cents or 0) / 100
+
+    @unit_cost.setter
+    def unit_cost(self, value) -> None:
+        self.unit_cost_cents = int(round(float(value or 0) * 100))
+
+    @unit_cost.expression
+    def unit_cost(cls):
+        return cls.unit_cost_cents / 100.0
     project_id: Mapped[Optional[int]] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
     rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
@@ -176,3 +228,18 @@ class PasswordReset(Base):
 
     user: Mapped[Optional[User]] = relationship(foreign_keys=[user_id])
     admin: Mapped[User] = relationship(foreign_keys=[admin_id])
+
+
+class StockCount(Base):
+    __tablename__ = "stock_counts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    system_qty: Mapped[int] = mapped_column(Integer)
+    counted_qty: Mapped[int] = mapped_column(Integer)
+    difference: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="")
+    counted_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+    item: Mapped[Item] = relationship()
+    counted_by: Mapped[User] = relationship()

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import AuditLog, Category, Item, Notification, Project, StoreRequest, User
-from ..security import admin_user, current_user
+from ..security import current_user, permission_user
 from ..serializers import notification_out, request_out, user_out
 from ..services.activity import stamp
 
@@ -67,12 +67,12 @@ def _logs(db: Session, category: str, limit: int):
 
 
 @router.get("/history/inventory")
-def inventory_history(limit: int = Query(1000, ge=1, le=5000), _: User = Depends(admin_user), db: Session = Depends(get_db)):
+def inventory_history(limit: int = Query(1000, ge=1, le=5000), _: User = Depends(permission_user("history")), db: Session = Depends(get_db)):
     return _logs(db, "inventory", limit)
 
 
 @router.get("/history/accounts")
-def account_history(_: User = Depends(admin_user), db: Session = Depends(get_db)):
+def account_history(_: User = Depends(permission_user("history")), db: Session = Depends(get_db)):
     users = [user_out(u) for u in db.scalars(select(User).order_by(User.created_at.desc()))]
     return {"accounts": users, "events": _logs(db, "account", 1000)}
 

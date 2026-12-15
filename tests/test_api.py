@@ -285,6 +285,78 @@ def test_no_project_returns_and_concurrent_return_invariants():
     assert excessive.status_code == 400
 
 
+
+def test_delegated_accounts_permission_cannot_escalate_privileges():
+    import uuid
+
+    from server.main import _RATE_BUCKETS
+    _RATE_BUCKETS.clear()
+
+    client = TestClient(app)
+    admin = _admin_headers(client)
+    stamp = uuid.uuid4().hex[:8].lower()
+    username = f"accounts-{stamp}@test.local"
+    created = client.post(
+        "/api/users",
+        headers=admin,
+        json={"full_name": "Delegated Accounts", "username": username, "password": "UserPass1", "role": "user",
+              "permissions": ["accounts"]},
+    )
+    assert created.status_code == 200, created.text
+    delegated_id = created.json()["id"]
+
+    login = client.post("/api/auth/login", json={"username": username, "password": "UserPass1"})
+    assert login.status_code == 200, login.text
+    changed = client.put(
+        "/api/auth/me/password",
+        headers=auth(login.json()["token"]),
+        json={"current_password": "UserPass1", "new_password": "UserPass2"},
+    )
+    assert changed.status_code == 200, changed.text
+    delegated = auth(changed.json()["token"])
+
+    assert client.get("/api/users", headers=delegated).status_code == 200
+    normal_create = client.post(
+        "/api/users",
+        headers=delegated,
+        json={"full_name": "Plain User", "username": f"plain-{stamp}@test.local", "password": "UserPass1", "role": "user"},
+    )
+    assert normal_create.status_code == 200, normal_create.text
+
+    admin_create = client.post(
+        "/api/users",
+        headers=delegated,
+        json={"full_name": "Escalation Attempt", "username": f"badadmin-{stamp}@test.local", "password": "UserPass1",
+              "role": "admin"},
+    )
+    assert admin_create.status_code == 403
+    permission_create = client.post(
+        "/api/users",
+        headers=delegated,
+        json={"full_name": "Permission Attempt", "username": f"badperm-{stamp}@test.local", "password": "UserPass1",
+              "role": "user", "permissions": ["inventory"]},
+    )
+    assert permission_create.status_code == 403
+
+    self_promote = client.put(f"/api/users/{delegated_id}", headers=delegated, json={"role": "admin"})
+    assert self_promote.status_code == 403
+    users = client.get("/api/users", headers=admin).json()
+    real_admin = next(u for u in users if u["username"] == "admin@kii.krd")
+    edit_admin = client.put(f"/api/users/{real_admin['id']}", headers=delegated, json={"is_active": False})
+    assert edit_admin.status_code == 403
+
+    forgot = client.post("/api/auth/forgot", json={
+        "username": "admin@kii.krd", "recovery_question": "", "recovery_answer": "",
+        "admin_id": real_admin["id"], "note": "permission regression",
+    })
+    assert forgot.status_code == 200, forgot.text
+    resets = client.get("/api/password-resets", headers=delegated).json()
+    reset = next(r for r in resets if r["username"] == "admin@kii.krd" and r["status"] == "open")
+    resolve = client.post(f"/api/password-resets/{reset['id']}/resolve", headers=delegated,
+                          json={"new_password": "TakenOver1"})
+    assert resolve.status_code == 403
+
+
 def test_export_injection_hardening():
     from openpyxl import load_workbook
 
@@ -313,3 +385,73 @@ def test_export_injection_hardening():
     # by ReportLab.  The important regression property is that PDF generation succeeds.
     pdf = to_pdf("Export <script>", ["A"], [["<b>bold</b>"], ["<unclosed"]], ["<b>total</b>"])
     assert pdf.startswith(b"%PDF")
+
+
+def test_phase2_security_language_photos_stocktake_and_money():
+    """Exercise the phase-2 professional features against the test application."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    from server.services.totp import totp_code
+
+    client = TestClient(app)
+    login = client.post("/api/auth/login", json={"username": "admin@kii.krd", "password": "BetterPass1"})
+    assert login.status_code == 200, login.text
+    admin = auth(login.json()["token"])
+
+    # Money is accepted as decimal input but exposed at exact cent precision.
+    item = client.post("/api/items", headers=admin, json={
+        "part_number": "CENT-TEST-1", "name": "Cent precision", "qty": 3, "cost": 12.34,
+    })
+    assert item.status_code == 200, item.text
+    item_id = item.json()["id"]
+    assert item.json()["cost"] == 12.34
+
+    # Per-user language preference is persisted through the profile endpoint.
+    updated = client.put("/api/auth/me", headers=admin, json={"language": "ckb"})
+    assert updated.status_code == 200
+    assert updated.json()["language"] == "ckb"
+
+    # TOTP setup/enablement requires a valid current authenticator code.
+    setup = client.post("/api/auth/me/2fa/setup", headers=admin)
+    assert setup.status_code == 200, setup.text
+    secret = setup.json()["secret"]
+    bad_enable = client.post("/api/auth/me/2fa/enable", headers=admin, json={"code": "000000"})
+    assert bad_enable.status_code == 400
+    enabled = client.post("/api/auth/me/2fa/enable", headers=admin, json={"code": totp_code(secret)})
+    assert enabled.status_code == 200, enabled.text
+    admin = auth(enabled.json()["token"])
+    no_otp = client.post("/api/auth/login", json={"username": "admin@kii.krd", "password": "BetterPass1"})
+    assert no_otp.status_code == 401
+    with_otp = client.post("/api/auth/login", json={"username": "admin@kii.krd", "password": "BetterPass1", "otp": totp_code(secret)})
+    assert with_otp.status_code == 200
+    # Disable it again so repeated test runs do not depend on time-dependent state.
+    disabled = client.post("/api/auth/me/2fa/disable", headers=admin,
+                           json={"password": "BetterPass1", "code": totp_code(secret)})
+    assert disabled.status_code == 200, disabled.text
+    admin = auth(disabled.json()["token"])
+
+    # Item photos are validated, resized and exposed through the authenticated photo endpoint.
+    image = Image.new("RGB", (40, 40), (120, 30, 80))
+    buf = BytesIO()
+    image.save(buf, "PNG")
+    photo = client.post(f"/api/items/{item_id}/photo", headers=admin,
+                        files={"file": ("item.png", buf.getvalue(), "image/png")})
+    assert photo.status_code == 200, photo.text
+    fetched = client.get(f"/api/items/{item_id}/photo", headers=admin)
+    assert fetched.status_code == 200
+    assert fetched.content[:8] == b"\xff\xd8\xff\xe0\x00\x10JF" or fetched.content[:2] == b"\xff\xd8"
+
+    # Frequent items, location map, printable cards and stock-taking APIs are available.
+    assert client.get("/api/frequent-items", headers=admin).status_code == 200
+    locations = client.get("/api/item-locations", headers=admin)
+    assert locations.status_code == 200
+    cards = client.get("/api/inventory/cards.pdf", headers=admin)
+    assert cards.status_code == 200
+    assert cards.content.startswith(b"%PDF")
+    count = client.post("/api/stock-counts", headers=admin,
+                        json={"adjust": True, "lines": [{"item_id": item_id, "counted_qty": 2, "note": "test count"}]})
+    assert count.status_code == 200, count.text
+    assert count.json()["results"][0]["difference"] == -1
+    assert client.get(f"/api/items/{item_id}", headers=admin).json()["qty"] == 2

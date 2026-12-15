@@ -51,6 +51,28 @@ def migrate(engine: Engine) -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT 0"))
             if "token_version" not in cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1"))
+            if "language" not in cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN language VARCHAR(8) NOT NULL DEFAULT 'en'"))
+            if "totp_secret" not in cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64) NOT NULL DEFAULT ''"))
+            if "totp_enabled" not in cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN totp_enabled BOOLEAN NOT NULL DEFAULT 0"))
+            if "permissions" not in cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN permissions VARCHAR(500) NOT NULL DEFAULT ''"))
+        if "items" in tables:
+            cols = _columns(conn, "items")
+            if "cost_cents" not in cols:
+                conn.execute(text("ALTER TABLE items ADD COLUMN cost_cents INTEGER NOT NULL DEFAULT 0"))
+                if "cost" in cols:
+                    conn.execute(text("UPDATE items SET cost_cents = CAST(round(cost * 100) AS INTEGER)"))
+            if "photo_path" not in cols:
+                conn.execute(text("ALTER TABLE items ADD COLUMN photo_path VARCHAR(300) NOT NULL DEFAULT ''"))
+        if "projects" in tables:
+            cols = _columns(conn, "projects")
+            if "budget_cents" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN budget_cents INTEGER NOT NULL DEFAULT 0"))
+                if "budget" in cols:
+                    conn.execute(text("UPDATE projects SET budget_cents = CAST(round(budget * 100) AS INTEGER)"))
         if "requests" in tables:
             cols = _columns(conn, "requests")
             if "kind" not in cols:
@@ -61,6 +83,10 @@ def migrate(engine: Engine) -> None:
                 conn.execute(text("ALTER TABLE request_lines ADD COLUMN project_id INTEGER REFERENCES projects(id)"))
             if "rating" not in cols:
                 conn.execute(text("ALTER TABLE request_lines ADD COLUMN rating INTEGER"))
+            if "unit_cost_cents" not in cols:
+                conn.execute(text("ALTER TABLE request_lines ADD COLUMN unit_cost_cents INTEGER NOT NULL DEFAULT 0"))
+                if "unit_cost" in cols:
+                    conn.execute(text("UPDATE request_lines SET unit_cost_cents = CAST(round(unit_cost * 100) AS INTEGER)"))
         if "users" in tables:
             _create_unique_index_if_clean(conn, "users")
         if "categories" in tables:

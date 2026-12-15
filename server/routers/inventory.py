@@ -1,13 +1,23 @@
+import logging
 import re
+from io import BytesIO
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from PIL import Image, UnidentifiedImageError
+from reportlab.lib.pagesizes import A6, landscape
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen import canvas
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from ..config import DATA_DIR
 from ..database import get_db
-from ..models import Category, Item, User
-from ..schemas import CategoryIn, ItemIn, ItemUpdateIn
-from ..security import admin_user, current_user
+from ..models import Category, Item, RequestLine, StockCount, StoreRequest, User
+from ..schemas import CategoryIn, ItemIn, ItemUpdateIn, StockCountIn
+from ..security import admin_user, current_user, permission_user
 from ..serializers import category_out, item_out
 from ..services.activity import audit, notify, notify_admins, regular_users, stamp
 from ..services.exports import render
@@ -36,7 +46,7 @@ def _get_or_create_category(db: Session, name: str, me: User) -> Category:
 
 
 @router.post("/categories")
-def create_category(data: CategoryIn, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+def create_category(data: CategoryIn, me: User = Depends(permission_user("inventory")), db: Session = Depends(get_db)):
     if db.scalar(select(Category).where(func.lower(Category.name) == data.name.strip().lower())):
         raise HTTPException(409, "Category already exists")
     c = Category(name=data.name.strip(), description=data.description, color=data.color)
@@ -48,7 +58,7 @@ def create_category(data: CategoryIn, me: User = Depends(admin_user), db: Sessio
 
 
 @router.put("/categories/{cid}")
-def update_category(cid: int, data: CategoryIn, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+def update_category(cid: int, data: CategoryIn, me: User = Depends(permission_user("inventory")), db: Session = Depends(get_db)):
     c = db.get(Category, cid)
     if not c:
         raise HTTPException(404, "Category not found")
@@ -60,7 +70,7 @@ def update_category(cid: int, data: CategoryIn, me: User = Depends(admin_user), 
 
 
 @router.delete("/categories/{cid}")
-def delete_category(cid: int, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+def delete_category(cid: int, me: User = Depends(permission_user("inventory")), db: Session = Depends(get_db)):
     c = db.get(Category, cid)
     if not c:
         raise HTTPException(404, "Category not found")
@@ -126,6 +136,127 @@ def item_by_code(code: str, me: User = Depends(current_user), db: Session = Depe
     return item_out(it, me.is_admin)
 
 
+@router.get("/frequent-items")
+def frequent_items(me: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.execute(
+        select(RequestLine.item_id, func.sum(RequestLine.qty).label("total_qty"), func.count(func.distinct(StoreRequest.id)).label("uses"))
+        .join(StoreRequest, RequestLine.request_id == StoreRequest.id)
+        .where(StoreRequest.requester_id == me.id, StoreRequest.kind == "request", StoreRequest.status == "approved")
+        .group_by(RequestLine.item_id).order_by(func.count(func.distinct(StoreRequest.id)).desc(), func.sum(RequestLine.qty).desc()).limit(8)
+    ).all()
+    out = []
+    for item_id, total_qty, uses in rows:
+        it = db.get(Item, item_id)
+        if it:
+            d = item_out(it, me.is_admin)
+            d.update({"uses": uses, "requested_total": total_qty})
+            out.append(d)
+    return out
+
+
+@router.get("/item-locations")
+def item_locations(_: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.execute(select(Item.location, func.count(Item.id), func.coalesce(func.sum(Item.qty), 0)).group_by(Item.location)).all()
+    return [{"location": loc or "Unassigned", "items": count, "units": qty}
+            for loc, count, qty in sorted(rows, key=lambda r: (r[0] or "").lower())]
+
+
+@router.get("/inventory/cards.pdf")
+def inventory_cards(_: User = Depends(current_user), db: Session = Depends(get_db)):
+    items = list(db.scalars(select(Item).order_by(Item.location, Item.name).limit(500)))
+    buf = BytesIO()
+    w, h = landscape(A6)
+    pdf = canvas.Canvas(buf, pagesize=(w, h))
+    for it in items:
+        pdf.setFillColorRGB(0.16, 0.10, 0.18)
+        pdf.rect(0, 0, w, 18, fill=1, stroke=0)
+        pdf.setFillColorRGB(1, 1, 1)
+        pdf.setFont("Helvetica-Bold", 8)
+        pdf.drawString(8, h - 13, "KII CENTRAL STORE")
+        pdf.setFillColorRGB(0.16, 0.10, 0.18)
+        pdf.setFont("Helvetica-Bold", 12)
+        pdf.drawString(8, h - 38, (it.name or "")[:48])
+        pdf.setFont("Helvetica", 8)
+        pdf.drawString(8, h - 53, f"PN: {it.part_number}  ·  Location: {it.location or '-'}")
+        pdf.drawString(8, h - 66, f"Unit: {it.unit}  ·  Minimum: {it.min_qty}")
+        try:
+            pdf.drawImage(ImageReader(BytesIO(build_label(it.part_number, "", ""))), w - 112, 8, width=100, height=58,
+                          preserveAspectRatio=True, mask="auto")
+        except Exception:
+            logging.getLogger(__name__).debug("Could not render label on inventory card", exc_info=True)
+        pdf.showPage()
+    pdf.save()
+    return Response(buf.getvalue(), media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="inventory_cards.pdf"'})
+
+
+@router.get("/items/{item_id}/photo")
+def item_photo(item_id: int, _: User = Depends(current_user), db: Session = Depends(get_db)):
+    it = db.get(Item, item_id)
+    if not it or not it.photo_path:
+        raise HTTPException(404, "Item photo not found")
+    filename = Path(it.photo_path).name
+    path = DATA_DIR / "item_photos" / filename
+    if not path.exists():
+        raise HTTPException(404, "Item photo file is missing")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.post("/items/{item_id}/photo")
+async def upload_item_photo(item_id: int, file: UploadFile = File(...), me: User = Depends(permission_user("inventory")),
+                            db: Session = Depends(get_db)):
+    it = db.get(Item, item_id)
+    if not it:
+        raise HTTPException(404, "Item not found")
+    raw = await file.read(1_100_000)
+    if len(raw) > 1_000_000:
+        raise HTTPException(413, "Photo must be smaller than 1 MB")
+    try:
+        image = Image.open(BytesIO(raw))
+        image.verify()
+        image = Image.open(BytesIO(raw))
+        if image.width * image.height > 20_000_000:
+            raise HTTPException(413, "Photo dimensions are too large")
+        image = image.convert("RGB")
+    except HTTPException:
+        raise
+    except (UnidentifiedImageError, OSError):
+        raise HTTPException(400, "Please upload a valid image file")
+    image.thumbnail((900, 900))
+    folder = DATA_DIR / "item_photos"
+    folder.mkdir(parents=True, exist_ok=True)
+    filename = f"item_{item_id}.jpg"
+    target = folder / filename
+    image.save(target, "JPEG", quality=86, optimize=True)
+    it.photo_path = filename
+    audit(db, "inventory", "item_photo", f"{me.full_name} updated the photo of {it.name} ({it.part_number})", me)
+    db.commit()
+    return {"ok": True, "photo_url": f"/api/items/{item_id}/photo"}
+
+
+@router.post("/stock-counts")
+def stock_counts(data: StockCountIn, me: User = Depends(permission_user("inventory")), db: Session = Depends(get_db)):
+    results = []
+    for line in data.lines:
+        it = db.get(Item, line.item_id)
+        if not it:
+            raise HTTPException(404, f"Item {line.item_id} not found")
+        diff = line.counted_qty - it.qty
+        row = StockCount(item_id=it.id, system_qty=it.qty, counted_qty=line.counted_qty, difference=diff,
+                         note=line.note, counted_by_id=me.id)
+        db.add(row)
+        if data.adjust and diff:
+            before = it.qty
+            it.qty = line.counted_qty
+            audit(db, "inventory", "stock_adjusted", f"{it.name} ({it.part_number}) adjusted by stock count", me,
+                  f"Qty {before} → {it.qty} · Difference {diff:+}")
+        results.append({"item_id": it.id, "part_number": it.part_number, "name": it.name, "system_qty": row.system_qty,
+                        "counted_qty": row.counted_qty, "difference": diff, "note": line.note})
+    audit(db, "inventory", "stock_count", f"{me.full_name} completed a stock count of {len(results)} item(s)", me)
+    db.commit()
+    return {"ok": True, "adjusted": data.adjust, "results": results}
+
+
 @router.get("/items/{item_id}")
 def get_item(item_id: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
     it = db.get(Item, item_id)
@@ -145,7 +276,7 @@ def item_label(item_id: int, _: User = Depends(current_user), db: Session = Depe
 
 
 @router.post("/items")
-def create_item(data: ItemIn, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+def create_item(data: ItemIn, me: User = Depends(permission_user("inventory")), db: Session = Depends(get_db)):
     pn = data.part_number.strip()
     if db.scalar(select(Item).where(func.lower(Item.part_number) == pn.lower())):
         raise HTTPException(409, f"Part number {pn} already exists")
@@ -174,7 +305,7 @@ def create_item(data: ItemIn, me: User = Depends(admin_user), db: Session = Depe
 
 
 @router.put("/items/{item_id}")
-def update_item(item_id: int, data: ItemUpdateIn, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+def update_item(item_id: int, data: ItemUpdateIn, me: User = Depends(permission_user("inventory")), db: Session = Depends(get_db)):
     it = db.get(Item, item_id)
     if not it:
         raise HTTPException(404, "Item not found")
@@ -200,7 +331,7 @@ def update_item(item_id: int, data: ItemUpdateIn, me: User = Depends(admin_user)
 
 
 @router.delete("/items/{item_id}")
-def delete_item(item_id: int, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+def delete_item(item_id: int, me: User = Depends(permission_user("inventory")), db: Session = Depends(get_db)):
     it = db.get(Item, item_id)
     if not it:
         raise HTTPException(404, "Item not found")

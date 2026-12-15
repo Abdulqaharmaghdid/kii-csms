@@ -9,6 +9,8 @@ def user_out(u: User) -> dict:
         "must_change_password": u.must_change_password, "recovery_question": u.recovery_question,
         "created_at": stamp(u.created_at), "last_login": stamp(u.last_login),
         "created_by": u.created_by.full_name if u.created_by else "System",
+        "language": u.language, "totp_enabled": u.totp_enabled,
+        "permissions": sorted(u.permission_set()),
     }
 
 
@@ -23,6 +25,7 @@ def item_out(i: Item, admin: bool) -> dict:
         "unit": i.unit, "location": i.location, "notes": i.notes,
         "category_id": i.category_id, "category": i.category.name if i.category else "",
         "low_stock": i.qty <= i.min_qty, "updated_at": stamp(i.updated_at),
+        "photo_url": f"/api/items/{i.id}/photo" if i.photo_path else "",
     }
     if admin:
         d.update({"cost": i.cost, "supplier": i.supplier, "value": round(i.cost * i.qty, 2),

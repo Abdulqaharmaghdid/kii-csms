@@ -21,6 +21,7 @@ def _strong_password(value: str | None) -> str | None:
 class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+    otp: str = Field(default="", max_length=12)
     device: Literal["pc", "mobile"] = "pc"
 
 
@@ -48,6 +49,7 @@ class ProfileIn(BaseModel):
     full_name: Optional[str] = Field(default=None, min_length=2, max_length=120)
     department: Optional[str] = Field(default=None, max_length=120)
     phone: Optional[str] = Field(default=None, max_length=40)
+    language: Optional[Literal["en", "ckb", "ar"]] = None
 
 
 class PasswordIn(BaseModel):
@@ -74,6 +76,7 @@ class UserCreateIn(BaseModel):
     phone: str = Field(default="", max_length=40)
     recovery_question: str = Field(default="", max_length=250)
     recovery_answer: str = Field(default="", max_length=120)
+    permissions: list[Literal["inventory", "projects", "approvals", "accounts", "history"]] = []
 
 
 class UserUpdateIn(BaseModel):
@@ -83,6 +86,7 @@ class UserUpdateIn(BaseModel):
     phone: Optional[str] = Field(default=None, max_length=40)
     is_active: Optional[bool] = None
     new_password: Optional[str] = Field(default=None, min_length=8, max_length=PASSWORD_MAX)
+    permissions: Optional[list[Literal["inventory", "projects", "approvals", "accounts", "history"]]] = None
 
     _password_strength = field_validator("new_password")(_strong_password)
 
@@ -154,3 +158,23 @@ class ResetResolveIn(BaseModel):
     new_password: str = Field(min_length=8, max_length=PASSWORD_MAX)
 
     _password_strength = field_validator("new_password")(_strong_password)
+
+
+class TotpEnableIn(BaseModel):
+    code: str = Field(min_length=6, max_length=12)
+
+
+class TotpDisableIn(BaseModel):
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+    code: str = Field(min_length=6, max_length=12)
+
+
+class StockCountLineIn(BaseModel):
+    item_id: int = Field(gt=0)
+    counted_qty: int = Field(ge=0, le=1_000_000)
+    note: str = Field(default="", max_length=500)
+
+
+class StockCountIn(BaseModel):
+    lines: list[StockCountLineIn] = Field(min_length=1, max_length=500)
+    adjust: bool = False

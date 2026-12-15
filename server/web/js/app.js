@@ -12,13 +12,13 @@ const QUESTIONS = ["What is the name of your first school?", "What city were you
 const NAV = [
   ["nav.main", "dashboard", "nav.dashboard", "view-dashboard-outline"],
   ["nav.main", "inventory", "nav.inventory", "package-variant-closed"],
-  ["nav.main", "add-item", "nav.addItem", "plus-box-outline", true],
+  ["nav.main", "add-item", "nav.addItem", "plus-box-outline"],
   ["nav.main", "categories", "nav.categories", "shape-outline"],
   ["nav.requests", "request", "nav.requestItems", "cart-plus"],
   ["nav.requests", "requests", "nav.requestsPage", "clipboard-check-outline"],
   ["nav.requests", "projects", "nav.projects", "briefcase-outline"],
   ["nav.requests", "history", "nav.history", "history"],
-  ["nav.administration", "users", "nav.users", "account-group-outline", true],
+  ["nav.administration", "users", "nav.users", "account-group-outline"],
   ["nav.administration", "notifications", "nav.notifications", "bell-outline"],
   ["nav.system", "settings", "nav.settings", "cog-outline"],
   ["nav.system", "account", "nav.account", "account-circle-outline"],
@@ -33,6 +33,7 @@ const USER_NAV = [
   ["nav.system", "account", "nav.account", "account-circle-outline"],
   ["nav.system", "settings", "nav.settings", "cog-outline"],
 ];
+const ROUTE_PERMISSION = { "add-item": "inventory", inventory: "inventory", categories: "inventory", projects: "projects", requests: "approvals", users: "accounts", history: "history" };
 const ROUTE_TITLE_KEYS = {
   dashboard: "nav.dashboard", inventory: "nav.inventory", "add-item": "nav.addItem", categories: "nav.categories",
   request: "nav.requestItems", requests: "nav.requestsPage", projects: "nav.projects", history: "nav.history",
@@ -63,11 +64,12 @@ function render() {
   if (route in authRoutes) return go("dashboard");
   if (api.user?.must_change_password && route !== "account") return go("account");
   const simpleRoutes = new Set(["dashboard", "request", "return", "status", "notifications", "account", "settings", "about", "more"]);
-  if (!api.isAdmin && !simpleRoutes.has(route)) return go("dashboard");
+  const neededPermission = ROUTE_PERMISSION[route];
+  if (!api.isAdmin && !simpleRoutes.has(route) && (!neededPermission || !api.can(neededPermission))) return go("dashboard");
   const mobile = mq.matches;
   if (shellMode !== (mobile ? "m" : "d")) { shellMode = mobile ? "m" : "d"; mobile ? buildMobileShell() : buildDesktopShell(); startPolling(); }
-  const page = (!api.isAdmin && SIMPLE[route]) || (mobile && MOBILE[route]) || PAGES[route] || SIMPLE[route] || PAGES.dashboard;
-  if (page.admin && !api.isAdmin) return go("dashboard");
+  const page = (!api.hasStaffAccess && SIMPLE[route]) || (mobile && MOBILE[route]) || PAGES[route] || SIMPLE[route] || PAGES.dashboard;
+  if (page.admin && !api.can(neededPermission || "accounts")) return go("dashboard");
   state.current = route;
   const host = mobile ? $(".m-body") : $(".content");
   host.innerHTML = `<div class="page"></div>`; host.scrollTop = 0; scrollTo(0, 0);
@@ -84,6 +86,34 @@ function render() {
   }
   Promise.resolve(page.render(el, ctx)).catch(e => { el.innerHTML = `<div class="empty"><span class="mdi mdi-cloud-alert"></span>${esc(e.message)}</div>`; });
 }
+
+// ---------------- onboarding, offline warning and PWA install ----------------
+let deferredInstall = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; document.dispatchEvent(new Event("pwa-install")); });
+window.kiiPromptInstall = null;
+export async function promptInstall() {
+  if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice.catch(() => null); deferredInstall = null; return true; }
+  toast(t("feature.pwaInstall"), t("feature.pwaUnavailable"), "info");
+  return false;
+}
+window.kiiPromptInstall = promptInstall;
+function showOnboarding() {
+  if (!api.user || localStorage.getItem(`kii.onboarded.${api.user.id}`)) return;
+  localStorage.setItem(`kii.onboarded.${api.user.id}`, "1");
+  const steps = [
+    ["qrcode-scan", "1", t("onboard.scan")],
+    ["numeric-2-circle-outline", "2", t("onboard.qty")],
+    ["send-check-outline", "3", t("onboard.send")],
+  ];
+  modal({ title: t("onboard.title"), icon: "hand-wave-outline", color: "var(--accent)", body: `<div class="onboard">${steps.map(([ic, n, d]) =>
+    `<div class="onboard-step"><b>${n}</b><span class="mdi mdi-${ic}"></span><p>${d}</p></div>`).join("")}</div>
+    <button class="btn gold lg block" id="ob-install" style="margin-top:12px"><span class="mdi mdi-cellphone-arrow-down"></span>${t("simple.install")}</button>`,
+    actions: [{ label: t("simple.done"), cls: "primary" }],
+    onMount: ov => { $("#ob-install", ov).onclick = promptInstall; const first = $(".onboard-step", ov); first?.focus?.(); },
+  });
+}
+window.addEventListener("offline", () => toast(t("simple.offlineTitle"), t("simple.offlineBody"), "warn"));
+window.addEventListener("online", () => toast(t("common.online"), location.host, "ok"));
 
 // ---------------- auth views ----------------
 function authFrame(inner) {
@@ -105,6 +135,7 @@ function login() {
     <img class="logo" src="img/kiilogo.png"><h2>${t("auth.signIn")}</h2><div class="sub">${t("auth.signInSub")}</div>
     <div class="col">${field(t("auth.emailOrUsername"), inp("u", { ph: "name@kii.krd", icon: "email-outline", attrs: 'autocomplete="username" autocapitalize="off" required' }), t("auth.emailHint"))}
     ${field(t("auth.password"), inp("p", { type: "password", ph: t("auth.password"), icon: "lock-outline", attrs: 'autocomplete="current-password" required' }), t("auth.passwordHint"))}
+    ${field(t("auth.otp"), inp("otp", { ph: "123456", icon: "shield-key-outline", attrs: 'inputmode="numeric" autocomplete="one-time-code"' }), t("auth.otpHint"))}
     <div class="row"><label class="check"><input type="checkbox" id="rem" checked>${t("auth.rememberMe")}</label><a class="right" href="#/forgot"><b>${t("auth.forgot")}</b></a></div>
     <button class="btn primary lg block" id="go"><span class="mdi mdi-login"></span>${t("auth.signIn")}</button>
     <div class="center muted">${t("auth.newHere")} <a href="#/register"><b>${t("auth.createAccount")}</b></a></div></div></form>`);
@@ -112,9 +143,11 @@ function login() {
   $("#f").onsubmit = async e => {
     e.preventDefault(); const b = $("#go"), who = $("#u").value.trim(); b.disabled = true; b.innerHTML = `<span class="mdi mdi-loading mdi-spin"></span>${t("auth.signingIn")}`;
     try {
-      const u = await api.login(who, $("#p").value, $("#rem").checked);
+      const u = await api.login(who, $("#p").value, $("#rem").checked, $("#otp").value.trim());
       localStorage.setItem("kii.lastuser", who);
+      if (u.language && u.language !== prefs.lang) { prefs.lang = u.language; savePrefs(); setLanguage(u.language); }
       toast(t("auth.welcomeUser", { name: u.full_name.split(" ")[0] }), u.role === "admin" ? t("auth.administrator") : t("auth.storeUser"));
+      setTimeout(showOnboarding, 350);
       if (u.must_change_password) {
         toast(t("auth.passwordChangeRequired"), t("auth.passwordChangeMessage"), "warn");
         go("account");
@@ -166,9 +199,11 @@ async function forgot() {
 // ---------------- desktop shell ----------------
 function navHtml() {
   let sec = "", html = "";
-  const items = api.isAdmin ? NAV : USER_NAV;
+  const items = api.hasStaffAccess ? NAV : USER_NAV;
   for (const [s, r, labelKey, ic, admin] of items) {
     if (admin && !api.isAdmin) continue;
+    const needed = ROUTE_PERMISSION[r];
+    if (needed && !api.can(needed)) continue;
     if (s !== sec) { html += `<h6>${t(s)}</h6>`; sec = s; }
     const label = t(labelKey);
     html += `<a href="#/${r}" data-r="${r}" title="${esc(label)}"><span class="mdi mdi-${ic}"></span><span>${esc(label)}</span><b class="badge hidden" data-badge="${r}"></b></a>`;
@@ -220,7 +255,7 @@ document.addEventListener("keydown", e => {
 
 // ---------------- mobile shell ----------------
 function buildMobileShell() {
-  const nav = api.isAdmin ? `
+  const nav = api.hasStaffAccess ? `
       <a href="#/dashboard" data-r="dashboard"><span class="mdi mdi-home-variant-outline"></span>${t("nav.home")}</a>
       <a href="#/requests" data-r="requests"><span class="mdi mdi-clipboard-text-outline"></span>${t("nav.approvals")}<b class="dot hidden" data-mbadge="requests"></b></a>
       <a href="#/scan" data-r="scan" class="fab"><span class="mdi mdi-qrcode-scan"></span></a>
@@ -257,7 +292,7 @@ async function poll(initial) {
   const rb = $('[data-badge="requests"]'); if (rb) { rb.textContent = d.pending_requests; rb.classList.toggle("hidden", !d.pending_requests); }
   const mb = $('[data-mbadge="requests"]'); if (mb) { mb.textContent = d.pending_requests; mb.classList.toggle("hidden", !d.pending_requests); }
   if (!initial && state.latestId !== null && d.latest_id > state.latestId && d.latest) {
-    if (prefs.popups) toast(d.latest.title, d.latest.body.split("\n")[0], "info", () => go(d.latest.ref_type === "request" ? (api.isAdmin ? "requests" : "status") : "notifications"));
+    if (prefs.popups) toast(d.latest.title, d.latest.body.split("\n")[0], "info", () => go(d.latest.ref_type === "request" ? (api.can("approvals") ? "requests" : "status") : "notifications"));
     if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification(d.latest.title, { body: d.latest.body, icon: "img/icon-192.png" });
     if (["dashboard", "requests", "notifications", "home"].includes(state.current) && !$(".overlay") && !$(".sheet")) render();
   }
@@ -275,6 +310,8 @@ export async function logout() {
   if (api.token) {
     try {
       api.user = await api.get("/auth/me");
+      if (api.user.language && api.user.language !== prefs.lang) { prefs.lang = api.user.language; savePrefs(); setLanguage(api.user.language); }
+      setTimeout(showOnboarding, 600);
       if (localStorage.getItem("kii.remember") !== "0" && localStorage.getItem("kii.token")) localStorage.setItem("kii.user", JSON.stringify(api.user));
     } catch (e) { if (e.status === 401) api.clear(); }
   }

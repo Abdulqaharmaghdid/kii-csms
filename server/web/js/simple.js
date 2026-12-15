@@ -1,5 +1,5 @@
 // Simple mobile-first experience for normal store users: request, return and status.
-import { $, $$, api, debounce, esc, modal, prefs, safe, savePrefs, statusChip, toast } from "./core.js";
+import { $, $$, api, debounce, esc, modal, prefs, safe, savePrefs, statusChip, toast, vibrate } from "./core.js";
 import { t } from "./i18n.js";
 
 const FORMATS = () => window.Html5QrcodeSupportedFormats ? [
@@ -30,7 +30,7 @@ function scanWithCamera(input) {
       scanner = new Html5Qrcode(id, { formatsToSupport: FORMATS(), verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
       try {
         await scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: (w, h) => ({ width: Math.floor(w * .78), height: Math.floor(h * .58) }) },
-          code => { if (!done && !closed) { done = true; input.value = cleanCode(code); input.dispatchEvent(new Event("input")); close(true); } }, () => {});
+          code => { if (!done && !closed) { done = true; vibrate(45); input.value = cleanCode(code); input.dispatchEvent(new Event("input")); close(true); } }, () => {});
         if (closed) stopScanner(scanner);
       } catch (e) {
         toast(t("scan.cameraUnavailable"), t("scan.usePhoto"), "bad");
@@ -55,7 +55,7 @@ function scanWithPhoto(input) {
       scanner.clear();
       input.value = cleanCode(code);
       input.dispatchEvent(new Event("input"));
-      toast(t("scan.codeDetected"), input.value);
+      vibrate(45); toast(t("scan.codeDetected"), input.value);
     } catch (e) {
       toast(t("scan.noCode"), t("scan.tryClearer"), "warn");
     } finally {
@@ -94,7 +94,7 @@ async function projectDatalist(id = "project-list") {
   return `<datalist id="${id}">${projects.filter(p => p.status === "active").map(p => `<option value="${esc(p.code)}">${esc(p.name)}</option><option value="${esc(p.name)}">${esc(p.code)}</option>`).join("")}</datalist>`;
 }
 
-function simpleHome(el) {
+async function simpleHome(el) {
   const first = esc((api.user?.full_name || "").split(" ")[0] || "there");
   el.innerHTML = `<div class="simple-home">
     <div class="simple-welcome"><img src="img/kiilogo.png" alt="KII"><h1>${t("simple.welcome", { name: first })}</h1><p>${t("simple.whatToDo")}</p></div>
@@ -103,7 +103,14 @@ function simpleHome(el) {
       <a href="#/return" class="simple-action return"><span class="mdi mdi-keyboard-return"></span><b>${t("nav.returnItem")}</b><small>${t("simple.returnDesc")}</small></a>
     </div>
     <a class="simple-status-link" href="#/status"><span class="mdi mdi-clipboard-text-outline"></span>${t("simple.viewStatus")}</a>
+    <div class="card simple-card"><div class="row"><h3 class="grow">${t("simple.frequent")}</h3><button class="btn sm gold" id="install"><span class="mdi mdi-cellphone-arrow-down"></span>${t("simple.install")}</button></div>
+      <div id="frequent"><span class="muted small">${t("feature.frequentEmpty")}</span></div></div>
   </div>`;
+  $("#install", el).onclick = () => window.kiiPromptInstall?.();
+  const frequent = await safe(() => api.get("/frequent-items")) || [];
+  if (frequent.length) $("#frequent", el).innerHTML = `<div class="frequent-grid">${frequent.map(it => `<button class="frequent-item" data-pn="${esc(it.part_number)}">
+    ${it.photo_url ? `<img src="${it.photo_url}" alt="">` : `<span class="mdi mdi-cube-outline"></span>`}<b>${esc(it.name)}</b><small class="mono">${esc(it.part_number)}</small></button>`).join("")}</div>`;
+  $$(".frequent-item", el).forEach(b => b.onclick = () => { localStorage.setItem("kii.prefillPart", b.dataset.pn); vibrate(20); location.hash = "#/request"; });
 }
 
 function lineProject(line) { return line.project_code ? `<span class="chip pri">${esc(line.project_code)}</span>` : ""; }
@@ -139,9 +146,11 @@ async function itemFlow(el, kind, { go, mobile }) {
     if (!code) { $("#item-preview", el).textContent = t("simple.scanHint"); return; }
     let it = null;
     try { it = await api.get(`/items/by-code/${encodeURIComponent(code)}`); } catch (e) {}
-    $("#item-preview", el).innerHTML = it ? `<b>${esc(it.name)}</b> · ${t("simple.available")} ${esc(it.qty)} ${esc(it.unit)} · ${esc(it.location || t("simple.noLocation"))}` : t("simple.itemNotFound");
+    $("#item-preview", el).innerHTML = it ? `<div class="item-preview-row">${it.photo_url ? `<img src="${it.photo_url}" alt="${t("simple.photo")}">` : ""}<span><b>${esc(it.name)}</b> · ${t("simple.available")} ${esc(it.qty)} ${esc(it.unit)} · ${esc(it.location || t("simple.noLocation"))}</span></div>` : t("simple.itemNotFound");
   }, 250);
   part.oninput = preview;
+  const prefill = localStorage.getItem("kii.prefillPart");
+  if (prefill && kind === "request") { part.value = prefill; localStorage.removeItem("kii.prefillPart"); preview(); qty.focus(); }
 
   const drawLines = () => {
     $("#count", el).textContent = t("simple.itemsCount", { count: lines.length });
@@ -171,7 +180,7 @@ async function itemFlow(el, kind, { go, mobile }) {
     part.value = ""; qty.value = 1; if (ratingControl) ratingControl.set(0);
     $("#item-preview", el).textContent = t("simple.itemAddedNext");
     drawLines(); part.focus();
-    toast(t("simple.itemAdded"), `${it.name} × ${quantity}`);
+    vibrate(35); toast(t("simple.itemAdded"), `${it.name} × ${quantity}`);
   };
 
   $("#submit", el).onclick = async () => {
@@ -184,8 +193,9 @@ async function itemFlow(el, kind, { go, mobile }) {
     }));
     btn.disabled = false;
     if (r) {
-      clearDraft(kind);
-      toast(t("simple.submitted", { kind: isReturn ? t("simple.return") : t("simple.request"), code: r.code }), t("simple.waitingApproval"));
+      clearDraft(kind); vibrate([40, 50, 40]);
+      await modal({ title: t("simple.success"), icon: "check-decagram", color: "var(--ok)", body: `<div class="success-box"><span class="mdi mdi-check-circle"></span><h2>${esc(r.code)}</h2><p>${t("simple.successBody", { code: r.code })}</p></div>`,
+        actions: [{ label: t("simple.done"), cls: "primary" }] });
       go("status");
     }
   };
@@ -199,8 +209,20 @@ async function statusPage(el) {
     <div><h1>${t("nav.myActivity")}</h1><p>${t("simple.trackActivity")}</p></div></div>
     <div class="simple-actions two"><a class="btn primary lg" href="#/request"><span class="mdi mdi-cart-plus"></span>${t("nav.requestItem")}</a><a class="btn lg" href="#/return"><span class="mdi mdi-keyboard-return"></span>${t("nav.returnItem")}</a></div>
     <div class="col">${rows.length ? rows.map(r => `<div class="simple-status-card"><div class="row"><b>${esc(r.code)}</b><span class="chip ${r.kind === "return" ? "info" : "pri"}">${r.kind === "return" ? t("simple.return") : t("simple.request")}</span><span class="right">${statusChip(r.status)}</span></div>
-      <div style="margin-top:8px">${esc(r.summary)}</div><div class="muted small" style="margin-top:5px">${esc(r.created_at)}${r.decision_note ? " · " + esc(r.decision_note) : ""}</div></div>`).join("")
+      <div style="margin-top:8px">${esc(r.summary)}</div><div class="muted small" style="margin-top:5px">${esc(r.created_at)}${r.decision_note ? " · " + esc(r.decision_note) : ""}</div>
+      ${r.kind === "request" ? `<button class="btn sm" data-repeat="${r.id}"><span class="mdi mdi-repeat"></span>${t("simple.repeat")}</button>` : ""}</div>`).join("")
       : `<div class="empty"><span class="mdi mdi-clipboard-check-outline"></span>${t("simple.noActivity")}</div>`}</div></div>`;
+  $$("[data-repeat]", el).forEach(b => b.onclick = async () => {
+    const source = rows.find(x => x.id == b.dataset.repeat); if (!source) return;
+    vibrate(25); b.disabled = true;
+    const r = await safe(() => api.post("/requests", { kind: "request", note: source.note || "Repeat request", source: "mobile",
+      lines: source.lines.map(l => ({ item_id: l.item_id, qty: l.qty, project_code: l.project_code || null, rating: l.rating })) }));
+    b.disabled = false;
+    if (r) {
+      await modal({ title: t("simple.success"), icon: "check-decagram", color: "var(--ok)", body: `<div class="success-box"><span class="mdi mdi-check-circle"></span><h2>${esc(r.code)}</h2><p>${t("simple.successBody", { code: r.code })}</p></div>`, actions: [{ label: t("simple.done"), cls: "primary" }] });
+      statusPage(el);
+    }
+  });
 }
 
 export const SIMPLE = {

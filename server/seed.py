@@ -71,7 +71,7 @@ def seed(db: Session):
         db.commit()
         return
 
-    rnd = random.Random(7)
+    rnd = random.Random(7)  # nosec B311
     admin2 = User(username="sara@kii.krd", full_name="Sara Ahmed", role="admin", department="Operations",
                   password_hash=hash_secret("Admin@123"), created_by_id=admin.id)
     users = [User(username=f"{u}@kii.krd", full_name=n, role="user", department=d,

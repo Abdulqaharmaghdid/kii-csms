@@ -20,6 +20,12 @@ This project vendors the following browser assets so the application can run on 
 
 - Project: https://rsms.me/inter/
 - License: SIL Open Font License 1.1
-- License text: https://openfontlicense.org/
+- License text: `licenses/OFL-1.1.txt`
+
+## Noto Naskh Arabic typeface
+
+- Project: https://github.com/notofonts/arabic and https://fonts.google.com/noto/specimen/Noto+Naskh+Arabic
+- License: SIL Open Font License 1.1
+- License text: `licenses/OFL-1.1.txt`
 
 The remainder of the application code is proprietary to Kurdistan Innovation Institute unless a different project license is explicitly chosen by the institute.

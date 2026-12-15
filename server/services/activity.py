@@ -1,10 +1,17 @@
 """Notifications and audit trail helpers."""
+import logging
 from typing import Iterable, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import AuditLog, Notification, User
+from .i18n import localized_notification
+try:
+    from .escalation import escalate_notification
+except Exception:  # escalation is optional and must never break notifications
+    def escalate_notification(user, title, body, kind):
+        return None
 
 
 def audit(db: Session, category: str, action: str, summary: str, actor: Optional[User], details: str = ""):
@@ -15,7 +22,13 @@ def audit(db: Session, category: str, action: str, summary: str, actor: Optional
 def notify(db: Session, users: Iterable[User], title: str, body: str = "", kind: str = "info",
            ref_type: str = "", ref_id: Optional[int] = None):
     for u in users:
-        db.add(Notification(user_id=u.id, title=title, body=body, kind=kind, ref_type=ref_type, ref_id=ref_id))
+        local_title, local_body = localized_notification(getattr(u, "language", "en"), title, body)
+        db.add(Notification(user_id=u.id, title=local_title, body=local_body, kind=kind, ref_type=ref_type, ref_id=ref_id))
+        if kind in {"password", "stock"}:
+            try:
+                escalate_notification(u, local_title, local_body, kind)
+            except Exception:
+                logging.getLogger(__name__).exception("Notification escalation could not be started")
 
 
 def admins(db: Session) -> list[User]:

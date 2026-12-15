@@ -1,4 +1,8 @@
 import re
+from io import BytesIO
+
+from reportlab.lib.pagesizes import A6, landscape
+from reportlab.pdfgen import canvas
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, select
@@ -7,7 +11,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import Project, RequestLine, StoreRequest, User
 from ..schemas import ProjectIn
-from ..security import admin_user, current_user
+from ..security import admin_user, current_user, permission_user
 from ..serializers import project_out
 from ..services.activity import audit
 from ..services.exports import render
@@ -68,6 +72,36 @@ def list_projects(me: User = Depends(current_user), db: Session = Depends(get_db
     return [_summary(db, p, me.is_admin) for p in db.scalars(select(Project).order_by(Project.code))]
 
 
+@router.get("/{pid}/cards.pdf")
+def project_cards(pid: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = db.get(Project, pid)
+    if not p:
+        raise HTTPException(404, "Project not found")
+    summary = _summary(db, p, me.is_admin)
+    buf = BytesIO()
+    w, h = landscape(A6)
+    pdf = canvas.Canvas(buf, pagesize=(w, h))
+    for item in summary["items"] or [dict(part_number="", name="No items issued yet", location="", issued_qty=0, pending_qty=0)]:
+        pdf.setFillColorRGB(0.16, 0.10, 0.18)
+        pdf.rect(0, 0, w, 18, fill=1, stroke=0)
+        pdf.setFillColorRGB(1, 1, 1)
+        pdf.setFont("Helvetica-Bold", 8)
+        pdf.drawString(8, h - 13, f"KII PROJECT INVENTORY · {p.code}")
+        pdf.setFillColorRGB(0.16, 0.10, 0.18)
+        pdf.setFont("Helvetica-Bold", 12)
+        pdf.drawString(8, h - 38, item["name"][:48])
+        pdf.setFont("Helvetica", 8)
+        pdf.drawString(8, h - 53, f"PN: {item['part_number'] or '-'}  ·  Shelf: {item['location'] or '-'}")
+        pdf.drawString(8, h - 66, f"Issued: {item['issued_qty']}  ·  Pending: {item['pending_qty']}")
+        pdf.setFont("Helvetica-Oblique", 7)
+        pdf.drawRightString(w - 8, 8, f"Project: {p.name} · Manager: {p.manager or '-'}")
+        pdf.showPage()
+    pdf.save()
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", p.code).strip("._") or "project"
+    return Response(buf.getvalue(), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="project_{safe}_cards.pdf"'})
+
+
 @router.get("/{pid}")
 def get_project(pid: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(Project, pid)
@@ -101,7 +135,7 @@ def export_project(pid: int, fmt: str = Query("pdf", pattern="^(pdf|xlsx|csv)$")
 
 
 @router.post("")
-def create_project(data: ProjectIn, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+def create_project(data: ProjectIn, me: User = Depends(permission_user("projects")), db: Session = Depends(get_db)):
     code = data.code.strip().upper()
     if db.scalar(select(Project).where(func.upper(Project.code) == code)):
         raise HTTPException(409, "Project ID already exists")
@@ -114,7 +148,7 @@ def create_project(data: ProjectIn, me: User = Depends(admin_user), db: Session 
 
 
 @router.put("/{pid}")
-def update_project(pid: int, data: ProjectIn, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+def update_project(pid: int, data: ProjectIn, me: User = Depends(permission_user("projects")), db: Session = Depends(get_db)):
     p = db.get(Project, pid)
     if not p:
         raise HTTPException(404, "Project not found")
@@ -126,7 +160,7 @@ def update_project(pid: int, data: ProjectIn, me: User = Depends(admin_user), db
 
 
 @router.delete("/{pid}")
-def delete_project(pid: int, me: User = Depends(admin_user), db: Session = Depends(get_db)):
+def delete_project(pid: int, me: User = Depends(permission_user("projects")), db: Session = Depends(get_db)):
     p = db.get(Project, pid)
     if not p:
         raise HTTPException(404, "Project not found")

@@ -1,0 +1,2 @@
+# Optional PostgreSQL driver. Install with: pip install -r requirements-postgres.txt
+psycopg[binary]==3.2.13

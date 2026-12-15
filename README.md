@@ -1,6 +1,6 @@
 # KII Central Store Management System
 
-Kurdistan Innovation Institute central-store web application, written in Python with FastAPI, SQLAlchemy and SQLite. PCs and phones use the same browser application and share accounts, inventory, approvals, notifications, reports and project stock. The user interface supports English, Kurdish Sorani and Arabic, including right-to-left layout.
+Kurdistan Innovation Institute central-store web application, written in Python with FastAPI and SQLAlchemy. SQLite is the simple default; PostgreSQL is supported as an advanced deployment option. PCs and phones use the same browser application and share accounts, inventory, approvals, notifications, reports and project stock. The user interface supports English, Kurdish Sorani and Arabic, including right-to-left layout.
 
 ## What users see
 
@@ -65,9 +65,9 @@ Camera scanning requires a secure `https://` page on real phones. If camera perm
 
 ## 3. Languages and mobile usability
 
-The interface can be switched between **English**, **کوردی (سۆرانی)** and **العربية** from the language selector on the sign-in screen or from **Settings → Language**. Kurdish and Arabic automatically use a right-to-left layout. The preference is stored separately in each browser.
+The interface can be switched between **English**, **کوردی (سۆرانی)** and **العربية** from the language selector on the sign-in screen or from **Settings → Language**. Kurdish and Arabic automatically use a right-to-left layout and an Arabic-script font. The preference is stored in the browser and in the user's backend profile, so notification text follows the account language where templates are available.
 
-Normal users receive a simplified large-touch interface. On phones it uses larger text, full-width buttons, large scan/photo controls, high-contrast status cards, big quantity steppers, and short request/return flows. Administrators retain the complete desktop-style control panel and can still use it responsively on a phone.
+Normal users receive a simplified large-touch interface. On phones it uses larger text, full-width buttons, large scan/photo controls, high-contrast status cards, big quantity steppers, haptic feedback, offline warnings, a first-login tutorial, install-to-home-screen guidance, frequent-item shortcuts, one-tap repeat requests and a large success confirmation. Administrators retain the complete desktop-style control panel and can still use it responsively on a phone.
 
 ## 4. Administration workflow
 
@@ -99,6 +99,11 @@ Normal users receive a simplified large-touch interface. On phones it uses large
 - Case-insensitive uniqueness checks for usernames, categories, part numbers and project codes where the existing data permits database indexes.
 - Export hardening for PDF markup, spreadsheet formulas and download filenames.
 - Authentication audit events for sign-in success/failure and password changes.
+- Optional TOTP two-factor authentication for administrator accounts, configured in **My Account**.
+- Granular backend permissions for inventory, projects, approvals, account administration and history in addition to the administrator role. Delegated account managers cannot create/change administrators, grant permissions, promote themselves or reset administrator passwords.
+- Monetary values are stored as integer cents internally while retaining decimal input/output at the API boundary.
+- Request/photo upload size validation, multipart image verification and server-side image resizing.
+- Structured rotating application logs in `data/logs/`.
 - Automatic removal of temporary credential files after every forced password change is completed.
 
 ### Emergency local password reset
@@ -118,14 +123,27 @@ Everything important is in `data/`:
 - `kii_store.db` — database
 - `secret.key` — token-signing secret
 - `cert.pem` / `key.pem` — local HTTPS certificate
-- `backups/` — automatic and manual database backups
+- `backups/` — encrypted automatic and manual SQLite database backups
+- `backup_encryption.key` — encryption key for backups; store a copy separately and securely
+- `item_photos/` — resized item photos
+- `logs/` — rotating application logs
 
-The server makes a database backup at startup and once every 24 hours while running. Administrators can also create a manual backup through the API endpoint `POST /api/backup`. Keep at least one copy of `data/backups` on another computer or secure cloud storage.
+The server makes an encrypted database backup at startup and once every 24 hours while running. Administrators can also create a manual backup through the API endpoint `POST /api/backup`.
+
+Manual encrypted backup and verification:
+
+```bash
+python backup_tool.py create
+python backup_tool.py list
+python backup_tool.py verify data/backups/<file>.db.enc
+```
+
+Copy only encrypted `.db.enc` backups offsite. Keep `backup_encryption.key` separately in a password manager/KMS or secure offline storage.
 
 ### Restore procedure
 
 1. Stop the server.
-2. Copy the chosen backup file over `data/kii_store.db`.
+2. Run `python backup_tool.py restore data/backups/<file>.db.enc` and type `RESTORE` when asked.
 3. Start the server again.
 4. Sign in and verify inventory, users and recent requests.
 
@@ -146,6 +164,10 @@ Environment variables:
 | `KII_SEED_DEMO` | `0` | `1` creates demo inventory/users; not for production |
 | `KII_ENABLE_DOCS` | `0` | `1` enables `/api/docs` for development |
 | `KII_CORS_ORIGINS` | empty | Comma-separated origins if cross-origin API access is truly needed |
+| `KII_SMTP_HOST` / `KII_SMTP_PORT` | empty / `587` | Optional email escalation |
+| `KII_SMTP_USERNAME` / `KII_SMTP_PASSWORD` | empty | SMTP credentials |
+| `KII_SMTP_FROM` | empty | Sender address for email escalation |
+| `KII_TELEGRAM_TOKEN` / `KII_TELEGRAM_CHAT_ID` | empty | Optional Telegram escalation |
 
 ## 8. Internet deployment guidance
 
@@ -217,7 +239,9 @@ Render, Railway, Fly.io or similar platforms can run it, but SQLite needs a pers
 
 ### Larger multi-instance deployment
 
-If many users or multiple server replicas are needed, migrate from SQLite to managed PostgreSQL. The configuration already accepts `KII_DATABASE_URL`, but a production PostgreSQL deployment should be tested separately and migration tooling expanded before relying on it.
+If many users or multiple server replicas are needed, migrate from SQLite to managed PostgreSQL. Install `requirements-postgres.txt`, set `KII_DATABASE_URL` to a `postgresql+psycopg://` connection string, and use PostgreSQL-native backup tooling. Test migration and restore before relying on it.
+
+Detailed production files and a full deployment checklist are in `deploy/PRODUCTION.md`, `deploy/kii-store.service`, `deploy/Caddyfile.example` and `deploy/nginx.conf.example`.
 
 ## 9. Development and regression tests
 
@@ -226,7 +250,7 @@ Install test dependencies and run:
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m pytest tests -q
-python -m compileall -q server run_server.py
+python -m compileall -q server run_server.py reset_password.py backup_tool.py migrate_tool.py
 node --check server/web/js/core.js
 node --check server/web/js/pages.js
 node --check server/web/js/mobile.js
@@ -235,7 +259,7 @@ node --check server/web/js/i18n.js
 node --check server/web/js/app.js
 ```
 
-The tests cover first-login password enforcement, validation, privacy redaction, request approval, no-project returns, concurrent return protection, malicious project identifiers, export-injection hardening, backup creation, security headers and legacy schema migration.
+The tests cover first-login password enforcement, validation, privacy redaction, request approval, no-project returns, concurrent return protection, malicious project identifiers, export-injection hardening, backup creation, security headers, legacy schema migration, integer-cent money handling, language preferences, TOTP, item photos, stock taking, printable inventory cards and delegated-privilege escalation prevention.
 
 ## 10. Branding
 
@@ -252,9 +276,11 @@ run_server.py          start HTTP + HTTPS servers and create the local certifica
 server/main.py         FastAPI application, security middleware and static web hosting
 server/routers/        auth, users, inventory, requests, projects, activity
 server/migrations.py   lightweight legacy SQLite schema upgrades
-server/services/       labels, exports, notifications/audit and backup helpers
+server/services/       labels, exports, notifications/audit, escalation, localization, backup and TOTP helpers
 server/web/            desktop/mobile frontend, service worker and manifest
 tests/                 backend regression tests
+deploy/                production service, reverse proxy, backup and deployment examples
+migrations/            Alembic migration environment and baseline schema
 data/                  database, keys, certificates and backups (created at runtime)
 ```
 
