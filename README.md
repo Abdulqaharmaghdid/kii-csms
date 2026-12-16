@@ -65,9 +65,20 @@ Camera scanning requires a secure `https://` page on real phones. If camera perm
 
 ### Android application
 
-A lightweight native Android wrapper is available from **Settings → Mobile app → Download Android APK** in the cloud deployment. It opens the same Railway-hosted system in a full-screen app shell, supports camera scanning and uses the same accounts and permissions. Because it is distributed directly rather than through Google Play, Android may ask the user to allow installation from the browser. iPhone users should use **Share → Add to Home Screen** instead.
+A lightweight native Android wrapper is available from **Settings → Mobile app → Download Android APK** in the cloud deployment. It opens the same Railway-hosted system in a full-screen app shell, supports camera scanning and uses the same accounts and permissions. Because it is distributed directly rather than through Google Play, Android may ask the user to allow installation from the browser.
 
 The Android source is in `android/`. Release builds require the local signing configuration in `android/keystore.properties`; never commit the keystore or passwords.
+
+### iPhone and iPad application
+
+Apple does not allow Android-style direct APK installation. The supported immediate iPhone/iPad method is the installable web app:
+
+1. Open the public KII Store link in **Safari**.
+2. Sign in.
+3. Open **Settings → Mobile app → Install iPhone app** and follow the illustrated steps, or tap **Share → Add to Home Screen** directly.
+4. Open **KII Store** from the home screen.
+
+The installed iPhone version uses the correct KII home-screen icon, runs full-screen without the Safari address bar, supports camera scanning and uses the same account/system. A native TestFlight/App Store IPA would additionally require an Apple Developer account and Apple signing infrastructure.
 
 ## 3. Languages and mobile usability
 

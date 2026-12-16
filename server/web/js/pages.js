@@ -490,10 +490,12 @@ async function settingsPage(el, { refresh }) {
   const body = head(el, t("settings.title"), t("settings.subtitle"));
   const info = await api.get("/server-info").catch(() => ({}));
   const phoneUrl = info.https_url || info.http_url || location.origin;
+  const iosInstall = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const installLabel = iosInstall ? t("settings.installIosApp") : t("settings.installWebApp");
   body.innerHTML = `<div class="col" style="gap:18px"><div class="card"><div class="card-h"><h3>${t("settings.mobileApp")}</h3><span class="mdi mdi-cellphone-arrow-down" style="font-size:24px;color:var(--primary)"></span></div>
     <p class="muted" style="margin-top:0">${t("settings.mobileAppDesc")}</p>
-    <div class="app-install-actions"><button class="btn gold" id="pwa"><span class="mdi mdi-cellphone-arrow-down"></span>${t("settings.installWebApp")}</button>
-      <a class="btn primary" href="https://github.com/Abdulqaharmaghdid/kii-csms/releases/latest/download/kii-store.apk" target="_blank" rel="noopener"><span class="mdi mdi-android"></span>${t("settings.downloadApk")}</a></div>
+    <div class="app-install-actions"><button class="btn gold" id="pwa"><span class="mdi mdi-cellphone-arrow-down"></span>${installLabel}</button>
+      ${iosInstall ? "" : `<a class="btn primary" href="https://github.com/Abdulqaharmaghdid/kii-csms/releases/latest/download/kii-store.apk" target="_blank" rel="noopener"><span class="mdi mdi-android"></span>${t("settings.downloadApk")}</a>`}</div>
     <p class="muted small" style="margin:10px 0 0">${t("settings.mobileInstallHelp")}</p></div>
     <div class="card"><div class="card-h"><h3>${t("settings.appearance")}</h3></div>
     <div class="muted small" style="margin-bottom:8px">${t("settings.theme")}</div><div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${THEMES.map(([k, l, sw]) =>

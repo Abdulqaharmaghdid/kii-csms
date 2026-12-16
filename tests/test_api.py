@@ -480,10 +480,17 @@ def test_mobile_install_and_compact_layout_are_enabled_in_frontend():
     """Regression: settings expose the Android installer and mobile keeps compact app-like sizing."""
     root = Path(__file__).resolve().parents[1]
     pages_js = (root / "server/web/js/pages.js").read_text(encoding="utf-8")
+    app_js = (root / "server/web/js/app.js").read_text(encoding="utf-8")
+    index_html = (root / "server/web/index.html").read_text(encoding="utf-8")
     css = (root / "server/web/css/app.css").read_text(encoding="utf-8")
     assert "releases/latest/download/kii-store.apk" in pages_js
     assert 't("settings.mobileApp")' in pages_js
     assert 't("settings.downloadApk")' in pages_js
+    assert 't("settings.installIosApp")' in pages_js
+    assert "showIOSInstallInstructions" in app_js
+    assert "settings.iosStep1" in app_js
+    assert "apple-mobile-web-app-title" in index_html
+    assert "img/apple-touch-icon.png" in index_html
     assert "body { font-size: 14.5px; }" in css
     assert ".m-nav { height: calc(64px" in css
     assert ".simple-action { min-height: 96px" in css

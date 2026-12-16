@@ -92,7 +92,31 @@ function render() {
 let deferredInstall = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; document.dispatchEvent(new Event("pwa-install")); });
 window.kiiPromptInstall = null;
+export function isIOSDevice() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+export function isStandaloneApp() {
+  return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+}
+export function showIOSInstallInstructions() {
+  const steps = [
+    ["export-variant", "1", t("settings.iosStep1")],
+    ["plus-box-outline", "2", t("settings.iosStep2")],
+    ["check-circle-outline", "3", t("settings.iosStep3")],
+  ];
+  modal({ title: t("settings.iosInstallTitle"), icon: "apple", color: "var(--primary)", wide: true,
+    body: `<div class="onboard ios-install-guide">${steps.map(([ic, n, d]) => `<div class="onboard-step"><b>${n}</b><span class="mdi mdi-${ic}"></span><p>${d}</p></div>`).join("")}</div>
+      <p class="muted small center" style="margin:12px 0 0">${t("settings.iosInstallNote")}</p>`,
+    actions: [{ label: t("simple.done"), cls: "primary" }],
+  });
+  return true;
+}
 export async function promptInstall() {
+  if (isIOSDevice()) {
+    if (isStandaloneApp()) toast(t("feature.pwaInstall"), t("settings.iosInstalled"), "ok");
+    else showIOSInstallInstructions();
+    return true;
+  }
   if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice.catch(() => null); deferredInstall = null; return true; }
   toast(t("feature.pwaInstall"), t("feature.pwaUnavailable"), "info");
   return false;
