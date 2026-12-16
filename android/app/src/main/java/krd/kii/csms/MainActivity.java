@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (uri != null && uri.getHost() != null && uri.getHost().endsWith("railway.app")) return false;
+                if (uri != null && uri.getHost() != null && "kii-csms-production.up.railway.app".equals(uri.getHost())) return false;
                 if (uri != null) startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 return true;
             }
