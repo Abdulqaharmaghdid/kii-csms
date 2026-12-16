@@ -32,3 +32,5 @@ jobs:
         run: |
           KII_DATABASE_URL=sqlite:///ci-migration-test.db python -m alembic upgrade head
           rm -f ci-migration-test.db
+      - name: Docker deployment build
+        run: docker build -t kii-csms-ci .

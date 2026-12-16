@@ -237,6 +237,22 @@ For public internet use, prefer letting Caddy/Nginx terminate trusted HTTPS and 
 
 Render, Railway, Fly.io or similar platforms can run it, but SQLite needs a persistent disk/volume. Without a persistent volume the database will be lost when the container restarts.
 
+### Railway cloud test deployment
+
+This repository includes a production `Dockerfile`, `docker-entrypoint.sh` and `railway.toml` for Railway. Railway runs the container independently of your laptop and provides a public HTTPS `*.up.railway.app` address.
+
+Required Railway setup:
+
+1. Connect or upload this repository as a Railway service.
+2. Attach a persistent volume mounted at `/data`.
+3. Set `KII_DATA_DIR=/data` if it is not already present.
+4. Keep `KII_ENABLE_DOCS=0` unless API documentation is intentionally needed.
+5. Deploy and open the generated Railway domain.
+6. Retrieve the first administrator password securely from the deployed `/data/INITIAL_ADMIN_PASSWORD.txt`, sign in, change it immediately, and delete the file.
+7. Create individual accounts for team members instead of sharing the administrator account.
+
+Railway's free/test plans can sleep after inactivity and have monthly usage limits, so they are appropriate for team evaluation rather than final production. Use a paid always-on service or VPS for production.
+
 ### Larger multi-instance deployment
 
 If many users or multiple server replicas are needed, migrate from SQLite to managed PostgreSQL. Install `requirements-postgres.txt`, set `KII_DATABASE_URL` to a `postgresql+psycopg://` connection string, and use PostgreSQL-native backup tooling. Test migration and restore before relying on it.
