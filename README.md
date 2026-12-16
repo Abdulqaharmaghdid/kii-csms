@@ -63,11 +63,17 @@ Accounts still using the old public passwords `Admin@123` or `User@123` are not 
 
 Camera scanning requires a secure `https://` page on real phones. If camera permission or HTTPS is unavailable, the forms still support photo upload decoding and manual typing.
 
+### Android application
+
+A lightweight native Android wrapper is available from **Settings → Mobile app → Download Android APK** in the cloud deployment. It opens the same Railway-hosted system in a full-screen app shell, supports camera scanning and uses the same accounts and permissions. Because it is distributed directly rather than through Google Play, Android may ask the user to allow installation from the browser. iPhone users should use **Share → Add to Home Screen** instead.
+
+The Android source is in `android/`. Release builds require the local signing configuration in `android/keystore.properties`; never commit the keystore or passwords.
+
 ## 3. Languages and mobile usability
 
 The interface can be switched between **English**, **کوردی (سۆرانی)** and **العربية** from the language selector on the sign-in screen or from **Settings → Language**. Kurdish and Arabic automatically use a right-to-left layout and an Arabic-script font. The preference is stored in the browser and in the user's backend profile, so notification text follows the account language where templates are available.
 
-Normal users receive a simplified large-touch interface. On phones it uses larger text, full-width buttons, large scan/photo controls, high-contrast status cards, big quantity steppers, haptic feedback, offline warnings, a first-login tutorial, install-to-home-screen guidance, frequent-item shortcuts, one-tap repeat requests and a large success confirmation. Administrators retain the complete desktop-style control panel and can still use it responsively on a phone.
+Normal users receive a simplified mobile-first interface. On phones it uses compact, readable app-like typography, comfortable touch targets, two large request/return actions, full-width forms, scan/photo controls, high-contrast status cards, haptic feedback, offline warnings, a first-login tutorial, install guidance, one-tap repeat requests and a clear success confirmation. Administrators retain the complete desktop-style control panel and can still use it responsively on a phone.
 
 ## 4. Administration workflow
 

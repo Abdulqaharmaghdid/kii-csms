@@ -18,6 +18,7 @@ const EN = {
 ,"simple.scanItem":"Scan an item","simple.scanItemDesc":"Point the camera at the item QR code or barcode. Then continue to quantity and project.","simple.startCamera":"Start camera","simple.manualCode":"Or type the code","simple.useScannedItem":"Continue with this item","simple.scanWaiting":"Waiting for a QR code or barcode…"
 
 ,"onboard.title":"Welcome to KII Store","onboard.scan":"Scan or type the item part number","onboard.qty":"Choose the quantity and project","onboard.send":"Send once — then follow it in My activity"
+,"settings.mobileApp":"Mobile app","settings.mobileAppDesc":"Install KII Store on your phone for quick access, camera scanning and a full-screen app experience.","settings.installWebApp":"Install web app","settings.downloadApk":"Download Android APK","settings.mobileInstallHelp":"Android: download and open the APK, then allow installation from your browser if asked. iPhone: use Share → Add to Home Screen."
 
 };
 
@@ -40,6 +41,7 @@ const CKB = {
 ,"simple.scanItem":"سکانکردنی ئایتم","simple.scanItemDesc":"کامێرا ببەخە سەر کۆدی QR یان بارکۆدی ئایتمەکە. پاشان بەردەوامبوە بۆ بڕ و پڕۆژە.","simple.startCamera":"دەستپێکردنی کامێرا","simple.manualCode":"یان کۆدەکە بنووسە","simple.useScannedItem":"بەردەوامبوە بەم ئایتمە","simple.scanWaiting":"چاوەڕوانی کۆدی QR یان بارکۆد…"
 
 ,"onboard.title":"بەخێربێیت بۆ KII Store","onboard.scan":"ژمارەی کاڵاکە سکان بکە یان بنووسە","onboard.qty":"ژمارە و پرۆژەکە هەڵبژێرە","onboard.send":"جارێک بینێرە — پاشان لە چالاکییەکانم بەدوایدا بگەڕێ"
+,"settings.mobileApp":"ئەپی مۆبایل","settings.mobileAppDesc":"KII Store لە مۆبایلەکەت دابمەزرێنە بۆ گەیشتنی خێرا، سکانی کامێرا و ئەزموونی ئەپی پڕ-شاشە.","settings.installWebApp":"ئەپی وێب دابمەزرێنە","settings.downloadApk":"داگرتنی APKی ئەندرۆید","settings.mobileInstallHelp":"ئەندرۆید: APKەکە دابگرە و بیەکەرەوە، ئەگەر داوا کرا ڕێگە بدە بە دامەزراندن لە وێبگەڕەکەوە. ئایفۆن: Share → Add to Home Screen بەکاربهێنە."
 
 };
 
@@ -62,6 +64,7 @@ const AR = {
 ,"simple.scanItem":"مسح مادة","simple.scanItemDesc":"وجّه الكاميرا إلى رمز QR أو الباركود الخاص بالمادة. ثم تابع إلى الكمية والمشروع.","simple.startCamera":"تشغيل الكاميرا","simple.manualCode":"أو اكتب الرمز","simple.useScannedItem":"المتابعة بهذه المادة","simple.scanWaiting":"بانتظار رمز QR أو باركود…"
 
 ,"onboard.title":"مرحباً بك في KII Store","onboard.scan":"امسح أو اكتب رقم قطعة المادة","onboard.qty":"اختر الكمية والمشروع","onboard.send":"أرسل مرة واحدة — ثم تابعه في نشاطي"
+,"settings.mobileApp":"تطبيق الهاتف","settings.mobileAppDesc":"ثبّت KII Store على هاتفك للوصول السريع ومسح الكاميرا وتجربة تطبيق بملء الشاشة.","settings.installWebApp":"تثبيت تطبيق الويب","settings.downloadApk":"تنزيل APK لأندرويد","settings.mobileInstallHelp":"أندرويد: نزّل ملف APK وافتحه، ثم اسمح بالتثبيت من المتصفح إذا طُلب منك. آيفون: استخدم مشاركة ← إضافة إلى الشاشة الرئيسية."
 
 };
 const MESSAGES = { en: EN, ckb: CKB, ar: AR };

@@ -474,3 +474,16 @@ def test_normal_user_scanner_route_is_enabled_in_frontend():
     assert '["nav.actions", "scan", "nav.scan", "qrcode-scan"]' in app_js
     assert 'scan: { title: t("nav.scan")' in simple_js
     assert 'async function simpleScan' in simple_js
+
+
+def test_mobile_install_and_compact_layout_are_enabled_in_frontend():
+    """Regression: settings expose the Android installer and mobile keeps compact app-like sizing."""
+    root = Path(__file__).resolve().parents[1]
+    pages_js = (root / "server/web/js/pages.js").read_text(encoding="utf-8")
+    css = (root / "server/web/css/app.css").read_text(encoding="utf-8")
+    assert "releases/latest/download/kii-store.apk" in pages_js
+    assert 't("settings.mobileApp")' in pages_js
+    assert 't("settings.downloadApk")' in pages_js
+    assert "body { font-size: 14.5px; }" in css
+    assert ".m-nav { height: calc(64px" in css
+    assert ".simple-action { min-height: 96px" in css

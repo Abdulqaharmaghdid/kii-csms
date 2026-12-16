@@ -406,93 +406,99 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; }
 [dir="rtl"] .mdi-chevron-right { transform: scaleX(-1); }
 [dir="rtl"] .page-h .actions { margin-left: 0; margin-inline-start: auto; }
 
-/* ---------- large, friendly phone experience ---------- */
+/* ---------- compact, comfortable phone experience ---------- */
 @media (max-width: 700px) {
-  body { font-size: 16px; }
-  [data-fs="small"] body { font-size: 15px; }
-  [data-fs="large"] body { font-size: 18px; }
-  .auth { padding: 12px 14px 18px; row-gap: 10px; overflow-x: hidden; }
-  .auth-card { padding: 24px 22px 22px; border-radius: 22px; }
-  .auth-card .logo-wide-card { width: min(192px, 68%); margin-bottom: 8px; }
-  .auth-card h2 { font-size: 1.48em; }
-  .auth-card .sub { margin-bottom: 16px; }
+  body { font-size: 14.5px; }
+  [data-fs="small"] body { font-size: 13.6px; }
+  [data-fs="large"] body { font-size: 15.8px; }
+  .auth { padding: 12px 14px 16px; row-gap: 10px; overflow-x: hidden; }
+  .auth-card { padding: 20px 18px 18px; border-radius: 20px; }
+  .auth-card .logo-wide-card { width: min(176px, 64%); margin-bottom: 7px; }
+  .auth-card h2 { font-size: 1.32em; }
+  .auth-card .sub { margin-bottom: 13px; }
   .welcome { width: 100%; min-width: 0; }
-  .welcome .logo-wide { width: min(285px, 78vw); padding: 11px 15px; border-radius: 20px; }
-  .welcome h1 { font-size: clamp(1.65rem, 8vw, 2.35rem); line-height: 1.18; overflow-wrap: break-word; }
-  .welcome h2 { font-size: .82rem; letter-spacing: .1em; line-height: 1.45; }
-  .welcome p { font-size: 1rem; line-height: 1.5; }
-  .welcome .row.wrap { flex-direction: column; align-items: stretch; gap: 12px; }
-  .welcome .btn { width: 100%; min-width: 0; min-height: 62px; font-size: 1.08em; }
+  .welcome .logo-wide { width: min(225px, 68vw); padding: 9px 12px; border-radius: 18px; }
+  .welcome h1 { font-size: clamp(1.35rem, 6vw, 1.85rem); line-height: 1.2; overflow-wrap: break-word; }
+  .welcome h2 { font-size: .76rem; letter-spacing: .09em; line-height: 1.4; }
+  .welcome p { font-size: .93rem; line-height: 1.45; }
+  .welcome .row.wrap { flex-direction: column; align-items: stretch; gap: 10px; }
+  .welcome .btn { width: 100%; min-width: 0; min-height: 48px; font-size: .98em; }
   .auth-lang { right: 10px; max-width: calc(100vw - 20px); }
-  .auth-lang select { min-width: 102px; width: auto; min-height: 42px; height: 42px; font-size: 15px; }
-  .auth-foot { padding: 0 12px; font-size: 11px; line-height: 1.35; }
-  .m-body { padding: 20px 16px; }
-  .m-top { padding-inline: 16px; min-height: 64px; }
-  .m-top img { width: 42px; height: 42px; padding: 4px; }
-  .m-top b { font-size: 1.15em; }
-  .m-shell { padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
-  .m-nav { height: calc(86px + env(safe-area-inset-bottom)); }
-  .m-nav a { font-size: 12.5px; font-weight: 800; gap: 4px; }
-  .m-nav a .mdi { font-size: 29px; }
-  .m-nav a.fab .mdi { width: 72px; height: 72px; margin-top: -36px; font-size: 35px; border-width: 5px; }
-  .icon-btn { width: 46px; height: 46px; }
-  .icon-btn .mdi { font-size: 24px; }
-  .btn { min-height: 50px; height: auto; padding: 10px 18px; border-radius: 15px; font-weight: 800; }
-  .btn.lg { min-height: 62px; font-size: 1.08em; border-radius: 18px; }
-  .btn.sm { min-height: 42px; padding: 7px 12px; }
-  .input, select.input, textarea.input { font-size: 17px; min-height: 58px; border-radius: 15px; padding: 12px 14px; }
-  textarea.input { min-height: 124px; }
-  .field label { font-size: 1.02em; font-weight: 800; margin-bottom: 7px; }
-  .hint { font-size: .92em; line-height: 1.45; }
-  .check { min-height: 48px; }
-  .tabs { width: 100%; padding: 5px; }
-  .tabs button { min-height: 48px; font-size: 1em; }
-  .m-card, .simple-status-card { padding: 18px; border-radius: 20px; }
-  .m-tiles { gap: 13px; }
-  .m-tile { min-height: 94px; display: flex; flex-direction: column; justify-content: center; font-size: .98em; border-radius: 20px; }
-  .hero { padding: 22px; border-radius: 24px; }
-  .hero h2 { font-size: 1.55em; line-height: 1.25; }
-  .hero p { font-size: 1.02em; line-height: 1.45; }
-  .simple-home { min-height: calc(100dvh - 250px - env(safe-area-inset-bottom)); padding: 14px 2px 20px; justify-content: center; }
-  .simple-welcome .logo-wide { width: min(250px, 66vw); }
-  .simple-welcome h1 { font-size: clamp(1.55rem, 6.4vw, 2.05rem); line-height: 1.18; margin-top: 10px; }
-  .simple-welcome p { font-size: 1.04em; margin-bottom: 18px; }
-  .simple-actions { gap: 14px; }
-  .simple-action { min-height: 122px; padding: 17px 16px; border-radius: 24px; grid-template-columns: 58px minmax(0, 1fr) 25px; gap: 13px; }
-  .simple-action .action-icon { width: 58px; height: 58px; font-size: 31px; border-radius: 18px; }
-  .simple-action b { font-size: 1.22em; }
-  .simple-action small { font-size: .96em; line-height: 1.36; }
-  .simple-action .action-arrow { font-size: 24px; }
-  .simple-status-link { min-height: 56px; font-size: 1.08em; padding: 10px 14px; }
-  .simple-head h1 { font-size: 1.85rem; }
-  .simple-head p { font-size: 1.02em; line-height: 1.45; }
-  .simple-head .ibadge { width: 52px; height: 52px; font-size: 27px; }
-  .simple-card { padding: 19px; border-radius: 22px; }
-  .scan-input .input { padding-right: 102px; }
-  .scan-tools { right: 7px; gap: 5px; }
-  .scan-tools .icon-btn { width: 44px; height: 44px; border-radius: 13px; }
-  [dir="rtl"] .scan-input .input { padding-right: 14px; padding-left: 102px; }
-  [dir="rtl"] .scan-tools { right: auto; left: 7px; }
-  .stars { min-height: 58px; gap: 8px; }
-  .stars button { font-size: 45px; min-width: 54px; min-height: 54px; padding: 4px; }
-  .simple-line { gap: 13px; padding: 16px 0; font-size: 1.04em; }
-  .simple-qty { font-size: 1.32em; }
-  .stepper.lg button { width: 66px; height: 66px; font-size: 30px; }
-  .stepper.lg input { width: 104px; height: 66px; font-size: 1.75em; }
-  .scan-page .scanner { max-height: 42vh; border-radius: 20px; }
+  .auth-lang select { min-width: 98px; width: auto; min-height: 38px; height: 38px; font-size: 14px; }
+  .auth-foot { padding: 0 12px; font-size: 10.5px; line-height: 1.35; }
+  .m-body { padding: 14px 12px; }
+  .m-top { padding-inline: 12px; min-height: 56px; gap: 9px; }
+  .m-top img { width: 34px; height: 34px; padding: 3px; border-radius: 9px; }
+  .m-top b { font-size: .98em; }
+  .m-top small { font-size: .66em; }
+  .m-shell { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .m-nav { height: calc(64px + env(safe-area-inset-bottom)); }
+  .m-nav a { font-size: clamp(9px, 2.45vw, 10.5px); font-weight: 700; gap: 2px; }
+  .m-nav a .mdi { font-size: 23px; }
+  .m-nav a.on .mdi { padding: 0 13px; border-radius: 12px; }
+  .m-nav a.fab .mdi { width: 54px; height: 54px; margin-top: -27px; font-size: 27px; border-width: 4px; box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 42%, transparent); }
+  .icon-btn { width: 40px; height: 40px; }
+  .icon-btn .mdi { font-size: 22px; }
+  .btn { min-height: 44px; height: auto; padding: 8px 14px; border-radius: 12px; font-weight: 700; }
+  .btn.lg { min-height: 49px; font-size: .98em; border-radius: 14px; }
+  .btn.sm { min-height: 36px; padding: 5px 10px; }
+  .input, select.input, textarea.input { font-size: 16px; min-height: 48px; border-radius: 12px; padding: 10px 12px; }
+  textarea.input { min-height: 96px; }
+  .field label { font-size: .9em; font-weight: 700; margin-bottom: 5px; }
+  .hint { font-size: .82em; line-height: 1.4; }
+  .check { min-height: 42px; }
+  .tabs { width: 100%; padding: 4px; }
+  .tabs button { min-height: 42px; font-size: .92em; }
+  .m-card, .simple-status-card { padding: 14px; border-radius: 16px; }
+  .m-tiles { gap: 10px; }
+  .m-tile { min-height: 78px; display: flex; flex-direction: column; justify-content: center; font-size: .88em; border-radius: 16px; padding: 10px 5px; }
+  .hero { padding: 16px; border-radius: 18px; }
+  .hero h2 { font-size: 1.25em; line-height: 1.25; }
+  .hero p { font-size: .9em; line-height: 1.4; margin-bottom: 12px; }
+  .simple-home { min-height: calc(100dvh - 190px - env(safe-area-inset-bottom)); padding: 8px 2px 16px; justify-content: center; }
+  .simple-welcome .logo-wide { width: min(190px, 56vw); }
+  .simple-welcome h1 { font-size: clamp(1.32rem, 5.4vw, 1.7rem); line-height: 1.2; margin-top: 8px; }
+  .simple-welcome p { font-size: .92em; margin: 5px 0 15px; }
+  .simple-actions { gap: 10px; }
+  .simple-action { min-height: 96px; padding: 13px 12px; border-radius: 19px; grid-template-columns: 48px minmax(0, 1fr) 22px; gap: 11px; }
+  .simple-action .action-icon { width: 48px; height: 48px; font-size: 27px; border-radius: 15px; }
+  .simple-action b { font-size: 1.08em; }
+  .simple-action small { font-size: .86em; line-height: 1.3; }
+  .simple-action .action-arrow { font-size: 22px; }
+  .simple-status-link { min-height: 44px; font-size: .95em; padding: 8px 12px; margin-top: 18px; }
+  .simple-head { gap: 11px; }
+  .simple-head h1 { font-size: 1.42rem; }
+  .simple-head p { font-size: .88em; line-height: 1.4; }
+  .simple-head .ibadge { width: 44px; height: 44px; font-size: 24px; border-radius: 14px; }
+  .simple-card { padding: 15px; border-radius: 18px; }
+  .scan-input .input { padding-right: 88px; }
+  .scan-tools { right: 6px; gap: 3px; }
+  .scan-tools .icon-btn { width: 38px; height: 38px; border-radius: 11px; }
+  [dir="rtl"] .scan-input .input { padding-right: 12px; padding-left: 88px; }
+  [dir="rtl"] .scan-tools { right: auto; left: 6px; }
+  .manual-card summary { min-height: 52px; padding-inline: 15px; }
+  .manual-card summary > .mdi:first-child { width: 34px; height: 34px; font-size: 19px; border-radius: 10px; }
+  .manual-body { padding: 12px 15px 15px; }
+  .stars { min-height: 44px; gap: 5px; }
+  .stars button { font-size: 34px; min-width: 40px; min-height: 40px; padding: 3px; }
+  .simple-line { gap: 10px; padding: 12px 0; font-size: .95em; }
+  .simple-qty { font-size: 1.1em; }
+  .stepper.lg button { width: 48px; height: 48px; font-size: 23px; }
+  .stepper.lg input { width: 78px; height: 48px; font-size: 1.18em; }
+  .scan-page .scanner { max-height: 42vh; border-radius: 18px; }
   .simple-card.manual-card { padding: 0; }
   .scan-page .simple-head { align-items: flex-start; }
   .scan-page .simple-head p { max-width: 100%; display: none; }
-  .sheet { padding-inline: 20px; border-radius: 30px 30px 0 0; }
-  .sheet .field label { font-size: 1em; }
+  .sheet { padding-inline: 16px; border-radius: 22px 22px 0 0; }
+  .sheet .field label { font-size: .9em; }
   .modal { width: min(100%, 560px); }
-  .modal .btn, .sheet .btn { min-height: 56px; }
-  .toasts { bottom: 150px; right: 14px; left: 14px; }
-  .toast { padding: 16px; border-radius: 17px; font-size: 1.02em; }
-  .empty { padding: 30px 16px; font-size: 1.03em; }
-  .empty .mdi { font-size: 48px; }
+  .modal .btn, .sheet .btn { min-height: 46px; }
+  .toasts { bottom: 112px; right: 12px; left: 12px; }
+  .toast { padding: 12px; border-radius: 14px; font-size: .9em; }
+  .empty { padding: 24px 14px; font-size: .92em; }
+  .empty .mdi { font-size: 40px; }
+  .app-install-actions .btn { flex: 1 1 150px; }
 }
-
 
 @media (max-width: 700px) and (max-height: 700px) {
   .scan-page .scanner { max-height: 34vh; }
@@ -501,7 +507,7 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; }
   .scan-page .scan-off > div > .mdi { font-size: 38px; }
   .scan-page .scan-off h3 { font-size: 1.1em; }
   .scan-page .scan-off p { display: none; }
-  .scan-page .scan-off .btn.lg { min-height: 50px; }
+  .scan-page .scan-off .btn.lg { min-height: 44px; }
   .m-body { padding-top: 14px; }
 }
 

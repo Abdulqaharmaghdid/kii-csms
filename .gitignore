@@ -14,3 +14,7 @@ dist/
 node_modules/
 .DS_Store
 Thumbs.db
+android/keystore.properties
+android/*.keystore
+android/.gradle/
+android/app/build/

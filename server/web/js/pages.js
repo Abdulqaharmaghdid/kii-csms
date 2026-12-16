@@ -490,14 +490,19 @@ async function settingsPage(el, { refresh }) {
   const body = head(el, t("settings.title"), t("settings.subtitle"));
   const info = await api.get("/server-info").catch(() => ({}));
   const phoneUrl = info.https_url || info.http_url || location.origin;
-  body.innerHTML = `<div class="col" style="gap:18px"><div class="card"><div class="card-h"><h3>${t("settings.appearance")}</h3></div>
+  body.innerHTML = `<div class="col" style="gap:18px"><div class="card"><div class="card-h"><h3>${t("settings.mobileApp")}</h3><span class="mdi mdi-cellphone-arrow-down" style="font-size:24px;color:var(--primary)"></span></div>
+    <p class="muted" style="margin-top:0">${t("settings.mobileAppDesc")}</p>
+    <div class="app-install-actions"><button class="btn gold" id="pwa"><span class="mdi mdi-cellphone-arrow-down"></span>${t("settings.installWebApp")}</button>
+      <a class="btn primary" href="https://github.com/Abdulqaharmaghdid/kii-csms/releases/latest/download/kii-store.apk" target="_blank" rel="noopener"><span class="mdi mdi-android"></span>${t("settings.downloadApk")}</a></div>
+    <p class="muted small" style="margin:10px 0 0">${t("settings.mobileInstallHelp")}</p></div>
+    <div class="card"><div class="card-h"><h3>${t("settings.appearance")}</h3></div>
     <div class="muted small" style="margin-bottom:8px">${t("settings.theme")}</div><div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${THEMES.map(([k, l, sw]) =>
       `<div class="theme-opt ${prefs.theme === k ? "on" : ""}" data-th="${k}"><div class="sw">${sw.map(c => `<i style="background:${c}"></i>`).join("")}</div><b>${l}</b></div>`).join("")}</div>
     <div class="grid3" style="margin-top:16px">${field(t("common.language"), `<select class="input" id="langset">${LANGS.map(([k, l]) => `<option value="${k}" ${prefs.lang === k ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
     ${field(t("settings.fontSize"), `<select class="input" id="fs">${[["small", t("settings.small")], ["normal", t("settings.normal")], ["large", t("settings.large")]].map(([k, l]) => `<option value="${k}" ${prefs.fs === k ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
     ${field(t("settings.tableDensity"), `<select class="input" id="dn">${[["comfortable", t("settings.comfortable")], ["compact", t("settings.compact")]].map(([k, l]) => `<option value="${k}" ${prefs.density === k ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
     ${field(t("settings.popups"), `<label class="check" style="height:42px"><input type="checkbox" id="pp" ${prefs.popups ? "checked" : ""}>${t("settings.popupsText")}</label>`)}</div>
-    <div class="row" style="margin-top:12px"><button class="btn" id="bn"><span class="mdi mdi-bell-ring-outline"></span>${t("settings.enableNotifications")}</button><button class="btn gold" id="pwa"><span class="mdi mdi-cellphone-arrow-down"></span>${t("feature.pwaInstall")}</button></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="bn"><span class="mdi mdi-bell-ring-outline"></span>${t("settings.enableNotifications")}</button></div></div>
     <div class="card"><div class="card-h"><h3>Phone access</h3></div><div class="row wrap" style="gap:24px;align-items:flex-start">
       <img src="/api/qr.png?data=${encodeURIComponent(phoneUrl)}" style="width:170px;height:170px;border-radius:14px;border:1px solid var(--line);background:#fff">
       <div class="col grow" style="min-width:240px"><p style="margin:0">Scan this QR code with a phone on the same Wi-Fi to open the store app. Sign in with the same account.</p>
