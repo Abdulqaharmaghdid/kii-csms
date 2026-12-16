@@ -14,7 +14,7 @@ async function home(el, { go }) {
     <div class="kpis" style="margin-bottom:16px">
       <div class="card kpi" style="--c:#D99A1E"><div class="lbl">Pending</div><div class="val">${d.pending}</div></div>
       <div class="card kpi" style="--c:#1E9E6A"><div class="lbl">Approved</div><div class="val">${d.approved}</div></div></div>
-    <div class="m-tiles">${[["scan", "Scan", "qrcode-scan", "#C9A24E"], ["inventory", "Search", "magnify", "#714B67"], ["cart", `Cart${cart.count ? ` (${cart.count})` : ""}`, "cart-outline", "#017E84"],
+    <div class="m-tiles">${[["scan", "Scan", "qrcode-scan", "#A6CE39"], ["inventory", "Search", "magnify", "#0044D8"], ["cart", `Cart${cart.count ? ` (${cart.count})` : ""}`, "cart-outline", "#017E84"],
       ["projects", "Projects", "briefcase-outline", "#2F7DD1"], ["notifications", "Alerts", "bell-outline", "#D9534F"], ["account", "Profile", "account-circle-outline", "#8E6BBF"]].map(([r, l, i, c]) =>
       `<a class="m-tile" href="#/${r}"><div class="ibadge" style="--c:${c}"><span class="mdi mdi-${i}"></span></div>${l}</a>`).join("")}</div>
     <div class="row" style="margin:4px 2px 10px"><b style="font-size:1.1em">${api.isAdmin ? "Waiting for your approval" : "Recent requests"}</b><a class="right small" href="#/requests">See all</a></div>

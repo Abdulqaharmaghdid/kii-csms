@@ -215,7 +215,7 @@ export function barChart(data, h = 220) {
       ${i % 2 === 0 ? `<text x="${x + bw * .3}" y="${h + 18}" font-size="10.5" text-anchor="middle" fill="var(--muted)">${esc(d[0])}</text>` : ""}`; }).join("")}
   </svg>`;
 }
-export const PALETTE = ["#714B67", "#C9A24E", "#1E9E6A", "#2F7DD1", "#D9534F", "#8E6BBF", "#017E84", "#E07B39"];
+export const PALETTE = ["#0044D8", "#A6CE39", "#1E9E6A", "#2F7DD1", "#D9534F", "#8E6BBF", "#017E84", "#E07B39"];
 export function donut(data, size = 190) {
   const total = data.reduce((a, d) => a + d[1], 0) || 1; let acc = 0; const r = 70, c = 2 * Math.PI * r;
   const arcs = data.map((d, i) => { const frac = d[1] / total, s = `<circle r="${r}" cx="95" cy="95" fill="none" stroke="${PALETTE[i % 8]}" stroke-width="26"
@@ -237,11 +237,11 @@ export function printTable(title, headers, rows, totals = []) {
   const w = window.open("", "_blank");
   if (!w) return toast("Pop-up blocked", "Allow pop-ups to print", "warn");
   w.document.write(`<!doctype html><html><head><title>${esc(title)}</title><style>
-    body{font-family:Segoe UI,Arial,sans-serif;color:#241B2C;margin:28px} .hd{display:flex;align-items:center;gap:14px;border-bottom:3px solid #C9A24E;padding-bottom:12px;margin-bottom:16px}
-    .hd img{width:54px;height:54px;border-radius:50%} h1{font-size:20px;margin:0} small{color:#776C80} table{width:100%;border-collapse:collapse;font-size:12px}
-    th{background:#714B67;color:#fff;text-align:left;padding:7px} td{padding:6px 7px;border-bottom:1px solid #E6DEE9} tr:nth-child(even) td{background:#FAF8FB}
+    body{font-family:Segoe UI,Arial,sans-serif;color:#172033;margin:28px} .hd{display:flex;align-items:center;gap:16px;border-bottom:3px solid #A6CE39;padding-bottom:12px;margin-bottom:16px}
+    .hd img{width:150px;max-width:34vw;height:auto} h1{font-size:20px;margin:0} small{color:#667085} table{width:100%;border-collapse:collapse;font-size:12px}
+    th{background:#0044D8;color:#fff;text-align:left;padding:7px} td{padding:6px 7px;border-bottom:1px solid #E3E8F2} tr:nth-child(even) td{background:#F7F9FD}
     .tot{margin-top:14px;font-weight:600} .ft{margin-top:24px;color:#776C80;font-size:11px}</style></head><body>
-    <div class="hd"><img src="${location.origin}/img/kiilogo.png"><div><h1>${esc(title)}</h1><small>Kurdistan Innovation Institute · Central Store · ${new Date().toLocaleString()}</small></div></div>
+    <div class="hd"><img src="${location.origin}/img/kii-logo-wide.png" alt="Kurdistan Innovation Institute"><div><h1>${esc(title)}</h1><small>Kurdistan Innovation Institute · Central Store · ${new Date().toLocaleString()}</small></div></div>
     <table><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>
     ${totals.map(t => `<div class="tot">${esc(t)}</div>`).join("")}<div class="ft">Printed by ${esc(api.user?.full_name || "")}</div>
     </body></html>`);

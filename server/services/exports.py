@@ -16,9 +16,9 @@ from reportlab.platypus import Image as RLImage, Paragraph, SimpleDocTemplate, S
 
 from ..config import ASSETS_DIR, COPYRIGHT
 
-PLUM = "#714B67"
+PLUM = "#0044D8"
 ROW_A = "#FFFFFF"
-ROW_B = "#F4EEF3"
+ROW_B = "#EFF4FB"
 FORMULA_PREFIXES = ("=", "+", "-", "@")
 
 
@@ -62,19 +62,19 @@ def to_xlsx(title: str, headers: list[str], rows: list[list], totals: list[str] 
     ws.row_dimensions[1].height = 26
     ws.row_dimensions[2].height = 22
     ws.merge_cells(start_row=1, start_column=2, end_row=1, end_column=len(headers))
-    ws.cell(1, 2, title).font = Font(size=18, bold=True, color="714B67")
+    ws.cell(1, 2, title).font = Font(size=18, bold=True, color="0044D8")
     ws.merge_cells(start_row=2, start_column=2, end_row=2, end_column=len(headers))
     ws.cell(2, 2, f"Kurdistan Innovation Institute · Generated {datetime.now():%Y-%m-%d %H:%M}").font = \
         Font(size=10, italic=True, color="7A7480")
     start = 4
-    thin = Side(style="thin", color="E2D8E0")
+    thin = Side(style="thin", color="D8E2EF")
     for c, h in enumerate(headers, 1):
         cell = ws.cell(start, c, h)
         cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", fgColor="714B67")
+        cell.fill = PatternFill("solid", fgColor="0044D8")
         cell.alignment = Alignment(horizontal="center", vertical="center")
     for r, row in enumerate(rows, start + 1):
-        fill = PatternFill("solid", fgColor="FFFFFF" if (r - start) % 2 else "F4EEF3")
+        fill = PatternFill("solid", fgColor="FFFFFF" if (r - start) % 2 else "EFF4FB")
         for c, v in enumerate(row, 1):
             cell = ws.cell(r, c, _sheet_safe(v))
             cell.fill = fill
@@ -82,7 +82,7 @@ def to_xlsx(title: str, headers: list[str], rows: list[list], totals: list[str] 
     if totals:
         r = start + len(rows) + 2
         for i, t in enumerate(totals):
-            ws.cell(r + i, 2, _sheet_safe(t)).font = Font(bold=True, color="714B67")
+            ws.cell(r + i, 2, _sheet_safe(t)).font = Font(bold=True, color="0044D8")
     for c, h in enumerate(headers, 1):
         width = max([len(str(h))] + [len(str(_sheet_safe(row[c - 1]))) for row in rows] or [10])
         ws.column_dimensions[ws.cell(start, c).column_letter].width = min(max(width + 3, 9), 48)
@@ -119,7 +119,7 @@ def to_pdf(title: str, headers: list[str], rows: list[list], totals: list[str] |
     style = [
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(PLUM)),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.HexColor("#E2D8E0")),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.HexColor("#D8E2EF")),
         ("TOPPADDING", (0, 0), (-1, -1), 5),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
     ]

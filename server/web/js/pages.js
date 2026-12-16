@@ -13,7 +13,7 @@ const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good mor
 
 // ================= DASHBOARD =================
 const APPS = [
-  ["inventory", "Inventory", "Browse & manage stock", "package-variant-closed", "#714B67"],
+  ["inventory", "Inventory", "Browse & manage stock", "package-variant-closed", "#0044D8"],
   ["request", "Request Items", "Ask the store for items", "cart-plus", "#017E84"],
   ["requests", "Requests", "Approve or track requests", "clipboard-check-outline", "#D99A1E"],
   ["projects", "Projects", "Project inventories", "briefcase-outline", "#2F7DD1"],
@@ -31,7 +31,7 @@ async function dashboard(el, { go }) {
   $("#rf").onclick = () => dashboard(el, { go });
   const d = await api.get("/dashboard");
   body.innerHTML = `<div class="kpis">
-    ${kpi("Items in store", num(d.items), `${num(d.total_qty)} units total`, "cube-outline", "#714B67")}
+    ${kpi("Items in store", num(d.items), `${num(d.total_qty)} units total`, "cube-outline", "#0044D8")}
     ${kpi(api.isAdmin ? "Pending requests" : "My pending", num(d.pending), "Awaiting decision", "clock-outline", "#D99A1E")}
     ${kpi("Low stock", num(d.low_stock), "At or below minimum", "alert-outline", "#D9534F")}
     ${kpi(api.isAdmin ? "Approved" : "My approved", num(d.approved), `${d.approved_today} approved today`, "check-decagram-outline", "#1E9E6A")}
@@ -201,7 +201,7 @@ async function categoriesPage(el) {
   const body = head(el, "Categories", "Organise items into categories", api.can("inventory") ? `<button class="btn primary" id="new"><span class="mdi mdi-plus"></span>New category</button>` : "");
   const edit = async c => {
     const r = await modal({ title: c ? "Edit category" : "New category", icon: "shape-outline", body: `<div class="col">${field("Name *", inp("name", { value: c?.name }))}
-      ${field("Description", inp("description", { value: c?.description }))}${field("Colour", `<input type="color" class="input" id="color" value="${c?.color || "#714B67"}" style="padding:4px;width:90px">`)}</div>`,
+      ${field("Description", inp("description", { value: c?.description }))}${field("Colour", `<input type="color" class="input" id="color" value="${c?.color || "#0044D8"}" style="padding:4px;width:90px">`)}</div>`,
       actions: [{ label: "Cancel", value: false }, { label: "Save", cls: "primary", onClick: async ov => !!(await safe(() => c ? api.put(`/categories/${c.id}`, vals(ov, ["name", "description", "color"])) : api.post("/categories", vals(ov, ["name", "description", "color"])), "Category saved")) }] });
     if (r) categoriesPage(el);
   };
@@ -463,7 +463,7 @@ async function notificationsPage(el, { go, refresh }) {
   let only = false;
   const body = head(el, t("nav.notifications"), t("notifications.subtitle"), `<div class="tabs" id="tabs"><button data-t="0">${t("notifications.all")}</button><button data-t="1">${t("notifications.unread")}</button></div>
     <button class="btn" id="ra"><span class="mdi mdi-email-open-multiple-outline"></span>${t("notifications.markAll")}</button><button class="btn" id="cr"><span class="mdi mdi-broom"></span>${t("notifications.clearRead")}</button>`);
-  const colors = { request: "#D99A1E", approved: "#1E9E6A", rejected: "#D9534F", inventory: "#714B67", stock: "#D9534F", account: "#2F7DD1", project: "#2F7DD1", password: "#8E6BBF" };
+  const colors = { request: "#D99A1E", approved: "#1E9E6A", rejected: "#D9534F", inventory: "#0044D8", stock: "#D9534F", account: "#2F7DD1", project: "#2F7DD1", password: "#8E6BBF" };
   const icons = { request: "clipboard-text-outline", approved: "check-decagram-outline", rejected: "close-octagon-outline", inventory: "package-variant", stock: "alert", account: "account-outline", project: "briefcase-outline", password: "lock-reset" };
   const load = async () => {
     $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === (only ? "1" : "0")));
@@ -484,7 +484,7 @@ async function notificationsPage(el, { go, refresh }) {
 }
 
 // ================= SETTINGS =================
-const THEMES = [["plum", "Royal Plum", ["#2A1A2F", "#714B67", "#C9A24E", "#F4F1F5"]], ["midnight", "Midnight Gold · dark", ["#0B0A10", "#C9A24E", "#9B7BD1", "#1C1A26"]],
+const THEMES = [["plum", "KII Institute", ["#071D49", "#0044D8", "#A6CE39", "#F3F6FB"]], ["midnight", "Midnight Gold · dark", ["#0B0A10", "#C9A24E", "#9B7BD1", "#1C1A26"]],
   ["teal", "Ivory Teal", ["#0D3134", "#017E84", "#C9A24E", "#F2F6F6"]], ["sapphire", "Sapphire Night · dark", ["#0A0F1C", "#4C7DFF", "#E6B85C", "#172038"]]];
 async function settingsPage(el, { refresh }) {
   const body = head(el, t("settings.title"), t("settings.subtitle"));
@@ -572,7 +572,7 @@ async function accountPage(el, { logout }) {
 // ================= ABOUT =================
 function aboutPage(el) {
   head(el, "About", "Kurdistan Innovation Institute · Central Store Management System");
-  $(".body", el).innerHTML = `<div class="card" style="max-width:900px"><div class="row" style="gap:20px"><img src="img/kiilogo.png" style="width:96px;height:96px;border-radius:50%;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 40%,transparent)">
+  $(".body", el).innerHTML = `<div class="card" style="max-width:900px"><div class="row" style="gap:20px"><img class="about-logo" src="img/kii-logo-wide.png" alt="Kurdistan Innovation Institute">
     <div><h2>KII Central Store</h2><p class="muted" style="margin:6px 0">One system for the institute's central store: PCs for administrators, phones for users — same accounts, same live data.</p>${chip("Version 3.0", "gold")}</div></div>
     <div class="divider" style="margin:20px 0"></div><div class="grid2">${[["qrcode-scan", "Scan & request", "Users scan item QR codes or barcodes with their phone and send requests in seconds."],
       ["check-decagram-outline", "Approvals", "Administrators approve or reject; stock is reduced automatically and users are notified."],

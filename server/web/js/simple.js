@@ -104,23 +104,15 @@ async function projectDatalist(id = "project-list") {
   return `<datalist id="${id}">${projects.filter(p => p.status === "active").map(p => `<option value="${esc(p.code)}">${esc(p.name)}</option><option value="${esc(p.name)}">${esc(p.code)}</option>`).join("")}</datalist>`;
 }
 
-async function simpleHome(el) {
+function simpleHome(el) {
   const first = esc((api.user?.full_name || "").split(" ")[0] || "there");
   el.innerHTML = `<div class="simple-home">
-    <div class="simple-welcome"><img src="img/kiilogo.png" alt="KII"><h1>${t("simple.welcome", { name: first })}</h1><p>${t("simple.whatToDo")}</p></div>
+    <div class="simple-welcome"><img class="logo-wide" src="img/kii-logo-wide.png" alt="Kurdistan Innovation Institute"><h1>${t("simple.welcome", { name: first })}</h1><p>${t("simple.whatToDo")}</p></div>
     <div class="simple-actions">
-      <a href="#/request" class="simple-action request"><span class="mdi mdi-cart-plus"></span><b>${t("nav.requestItem")}</b><small>${t("simple.requestDesc")}</small></a>
-      <a href="#/return" class="simple-action return"><span class="mdi mdi-keyboard-return"></span><b>${t("nav.returnItem")}</b><small>${t("simple.returnDesc")}</small></a>
+      <a href="#/request" class="simple-action request"><span class="mdi mdi-cart-plus action-icon"></span><span class="action-copy"><b>${t("nav.requestItem")}</b><small>${t("simple.requestDesc")}</small></span><span class="mdi mdi-chevron-right action-arrow"></span></a>
+      <a href="#/return" class="simple-action return"><span class="mdi mdi-keyboard-return action-icon"></span><span class="action-copy"><b>${t("nav.returnItem")}</b><small>${t("simple.returnDesc")}</small></span><span class="mdi mdi-chevron-right action-arrow"></span></a>
     </div>
-    <a class="simple-status-link" href="#/status"><span class="mdi mdi-clipboard-text-outline"></span>${t("simple.viewStatus")}</a>
-    <div class="card simple-card"><div class="row"><h3 class="grow">${t("simple.frequent")}</h3><button class="btn sm gold" id="install"><span class="mdi mdi-cellphone-arrow-down"></span>${t("simple.install")}</button></div>
-      <div id="frequent"><span class="muted small">${t("feature.frequentEmpty")}</span></div></div>
   </div>`;
-  $("#install", el).onclick = () => window.kiiPromptInstall?.();
-  const frequent = await safe(() => api.get("/frequent-items")) || [];
-  if (frequent.length) $("#frequent", el).innerHTML = `<div class="frequent-grid">${frequent.map(it => `<button class="frequent-item" data-pn="${esc(it.part_number)}">
-    ${it.photo_url ? `<img src="${it.photo_url}" alt="">` : `<span class="mdi mdi-cube-outline"></span>`}<b>${esc(it.name)}</b><small class="mono">${esc(it.part_number)}</small></button>`).join("")}</div>`;
-  $$(".frequent-item", el).forEach(b => b.onclick = () => { localStorage.setItem("kii.prefillPart", b.dataset.pn); vibrate(20); location.hash = "#/request"; });
 }
 
 async function simpleScan(el, { go }) {
@@ -129,6 +121,7 @@ async function simpleScan(el, { go }) {
   const target = requestedTarget === "return" ? "return" : "request";
   localStorage.removeItem("kii.scanTarget");
   let currentItem = null, accepting = false, lookupSeq = 0;
+  const manualOpen = matchMedia("(max-width: 700px)").matches ? "" : "open";
   el.innerHTML = `<div class="simple-form-page scan-page">
     <div class="simple-head"><div class="ibadge"><span class="mdi mdi-qrcode-scan"></span></div>
       <div><h1>${t("simple.scanItem")}</h1><p>${t("simple.scanItemDesc")}</p></div></div>
@@ -142,13 +135,16 @@ async function simpleScan(el, { go }) {
       <label class="btn lg scan-photo-btn"><span class="mdi mdi-camera-image"></span>${t("scan.photo")}<input type="file" accept="image/*" capture="environment" id="photo-input"></label>
       <button class="btn lg" id="manual-focus"><span class="mdi mdi-keyboard-outline"></span>${t("scan.type")}</button>
     </div>
-    <div class="card simple-card">
-      <div class="field"><label>${t("simple.manualCode")}</label><input class="input" id="scan-code" placeholder="${t("simple.partPlaceholder")}" autocomplete="off"></div>
-      <div class="scan-result" id="scan-result"><span class="muted small">${t("simple.scanWaiting")}</span></div>
-      <button class="btn gold lg block" id="use-item" disabled><span class="mdi mdi-arrow-right-circle-outline"></span>${t("simple.useScannedItem")}</button>
+    <div class="card simple-card manual-card"><details id="manual-entry" ${manualOpen}>
+      <summary><span class="mdi mdi-keyboard-outline"></span><b class="grow">${t("simple.manualCode")}</b><span class="mdi mdi-chevron-down"></span></summary>
+      <div class="manual-body">
+        <input class="input" id="scan-code" placeholder="${t("simple.partPlaceholder")}" autocomplete="off">
+        <div class="scan-result" id="scan-result"><span class="muted small">${t("simple.scanWaiting")}</span></div>
+        <button class="btn gold lg block" id="use-item" disabled><span class="mdi mdi-arrow-right-circle-outline"></span>${t("simple.useScannedItem")}</button>
+      </div></details>
     </div>
   </div>`;
-  const input = $("#scan-code", el), result = $("#scan-result", el), use = $("#use-item", el);
+  const input = $("#scan-code", el), result = $("#scan-result", el), use = $("#use-item", el), manual = $("#manual-entry", el);
   const drawItem = it => {
     currentItem = it;
     result.innerHTML = it ? `<div class="item-preview-row">${it.photo_url ? `<img src="${it.photo_url}" alt="${t("simple.photo")}">` : ""}<span><b>${esc(it.name)}</b><br><span class="mono">${esc(it.part_number)}</span> · ${t("simple.available")} ${esc(it.qty)} ${esc(it.unit)} · ${esc(it.location || t("simple.noLocation"))}</span></div>`
@@ -169,6 +165,7 @@ async function simpleScan(el, { go }) {
     if (!code || accepting) return;
     accepting = true;
     vibrate(55);
+    manual.open = true;
     input.value = code;
     input.dispatchEvent(new Event("input"));
     await stopUserScanner();
@@ -195,7 +192,7 @@ async function simpleScan(el, { go }) {
     }
   };
   if (secure) $("#start-scan", el).onclick = start;
-  $("#manual-focus", el).onclick = () => input.focus();
+  $("#manual-focus", el).onclick = () => { manual.open = true; manual.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => input.focus(), 180); };
   $("#photo-input", el).onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     const host = document.createElement("div");

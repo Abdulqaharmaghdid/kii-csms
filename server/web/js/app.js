@@ -123,7 +123,7 @@ function authFrame(inner) {
   $("#lang").onchange = e => { setLanguage(e.target.value); prefs.lang = e.target.value; savePrefs(); render(); };
 }
 function welcome() {
-  authFrame(`<div class="welcome"><img src="img/kiilogo.png" alt="KII">
+  authFrame(`<div class="welcome"><img class="logo-wide" src="img/kii-logo-wide.png" alt="Kurdistan Innovation Institute">
     <h1>${t("auth.welcomeTitle")}</h1><h2>${t("auth.systemTitle")}</h2>
     <p>${t("auth.tagline")}</p>
     <div class="row wrap" style="justify-content:center;gap:14px">
@@ -133,10 +133,10 @@ function welcome() {
 function login() {
   authFrame(`<form class="auth-card" id="f" autocomplete="on">
     <a href="#/welcome" class="icon-btn"><span class="mdi mdi-arrow-left"></span></a>
-    <img class="logo" src="img/kiilogo.png"><h2>${t("auth.signIn")}</h2><div class="sub">${t("auth.signInSub")}</div>
+    <img class="logo logo-wide-card" src="img/kii-logo-wide.png" alt="Kurdistan Innovation Institute"><h2>${t("auth.signIn")}</h2><div class="sub">${t("auth.signInSub")}</div>
     <div class="col">${field(t("auth.emailOrUsername"), inp("u", { ph: "name@kii.krd", icon: "email-outline", attrs: 'autocomplete="username" autocapitalize="off" required' }), t("auth.emailHint"))}
     ${field(t("auth.password"), inp("p", { type: "password", ph: t("auth.password"), icon: "lock-outline", attrs: 'autocomplete="current-password" required' }), t("auth.passwordHint"))}
-    ${field(t("auth.otp"), inp("otp", { ph: "123456", icon: "shield-key-outline", attrs: 'inputmode="numeric" autocomplete="one-time-code"' }), t("auth.otpHint"))}
+    <details class="otp-details"><summary><span class="mdi mdi-shield-key-outline"></span>${t("auth.otp")}</summary><div class="field">${inp("otp", { ph: "123456", icon: "shield-key-outline", attrs: 'inputmode="numeric" autocomplete="one-time-code"' })}<div class="hint">${t("auth.otpHint")}</div></div></details>
     <div class="row"><label class="check"><input type="checkbox" id="rem" checked>${t("auth.rememberMe")}</label><a class="right" href="#/forgot"><b>${t("auth.forgot")}</b></a></div>
     <button class="btn primary lg block" id="go"><span class="mdi mdi-login"></span>${t("auth.signIn")}</button>
     <div class="center muted">${t("auth.newHere")} <a href="#/register"><b>${t("auth.createAccount")}</b></a></div></div></form>`);
@@ -158,7 +158,7 @@ function login() {
 }
 function register() {
   authFrame(`<form class="auth-card wide" id="f"><a href="#/welcome" class="icon-btn"><span class="mdi mdi-arrow-left"></span></a>
-    <img class="logo" src="img/kiilogo.png"><h2>${t("auth.createAccount")}</h2><div class="sub">${t("auth.registerSub")}</div>
+    <img class="logo logo-wide-card" src="img/kii-logo-wide.png" alt="Kurdistan Innovation Institute"><h2>${t("auth.createAccount")}</h2><div class="sub">${t("auth.registerSub")}</div>
     <div class="grid2">${field(t("auth.fullName"), inp("full_name", { ph: "e.g. Karwan Omar", icon: "account-outline", attrs: "required" }))}
     ${field(t("auth.email"), inp("username", { type: "email", ph: "name@kii.krd", icon: "email-outline", attrs: "required autocapitalize=off" }))}
     ${field(t("auth.password") + " *", inp("password", { type: "password", ph: "At least 8 characters, letters and numbers", icon: "lock-outline", attrs: "required minlength=8" }))}
@@ -180,7 +180,7 @@ function register() {
 }
 async function forgot() {
   authFrame(`<form class="auth-card" id="f"><a href="#/login" class="icon-btn"><span class="mdi mdi-arrow-left"></span></a>
-    <img class="logo" src="img/kiilogo.png"><h2>${t("auth.forgot").replace("?", "")}</h2><div class="sub">${t("auth.forgotSub")}</div>
+    <img class="logo logo-wide-card" src="img/kii-logo-wide.png" alt="Kurdistan Innovation Institute"><h2>${t("auth.forgot").replace("?", "")}</h2><div class="sub">${t("auth.forgotSub")}</div>
     <div class="col">${field(t("auth.email").replace(" *", ""), inp("username", { ph: "name@kii.krd", icon: "email-outline", attrs: "required" }))}
     ${field(t("auth.recoveryQuestion"), `<select class="input" id="recovery_question">${QUESTIONS.map(q => `<option>${q}</option>`).join("")}</select>`)}
     ${field(t("auth.answer"), inp("recovery_answer", { icon: "shield-key-outline", attrs: "required" }))}
@@ -214,7 +214,7 @@ function navHtml() {
 function buildDesktopShell() {
   const u = api.user;
   app.innerHTML = `<div class="shell ${prefs.collapsed ? "collapsed" : ""}">
-    <aside class="side"><div class="brand"><img src="img/kiilogo.png"><div><b>KII Central Store</b><small>STORE MANAGEMENT</small></div></div>
+    <aside class="side"><div class="brand"><img src="img/kiilogo.png" alt="KII emblem"><div><b>KII Central Store</b><small>STORE MANAGEMENT</small></div></div>
       <nav class="nav">${navHtml()}</nav>
       <div class="me"><div class="avatar">${initials(u.full_name)}</div><div class="grow" style="min-width:0"><b>${esc(u.full_name)}</b><small>${u.role === "admin" ? t("auth.administrator").toUpperCase() : t("auth.storeUser").toUpperCase()}</small></div>
       <button class="icon-btn" id="lo" title="${t("common.logout")}" style="color:var(--side-text)"><span class="mdi mdi-logout"></span></button></div></aside>
@@ -257,19 +257,19 @@ document.addEventListener("keydown", e => {
 // ---------------- mobile shell ----------------
 function buildMobileShell() {
   const nav = api.hasStaffAccess ? `
-      <a href="#/dashboard" data-r="dashboard"><span class="mdi mdi-home-variant-outline"></span>${t("nav.home")}</a>
-      <a href="#/requests" data-r="requests"><span class="mdi mdi-clipboard-text-outline"></span>${t("nav.approvals")}<b class="dot hidden" data-mbadge="requests"></b></a>
-      <a href="#/scan" data-r="scan" class="fab"><span class="mdi mdi-qrcode-scan"></span></a>
-      <a href="#/cart" data-r="cart"><span class="mdi mdi-cart-outline"></span>${t("nav.cart")}<b class="dot hidden" id="cdot"></b></a>
-      <a href="#/more" data-r="more"><span class="mdi mdi-dots-grid"></span>${t("nav.more")}</a>` : `
-      <a href="#/dashboard" data-r="dashboard"><span class="mdi mdi-home-variant-outline"></span>${t("nav.home")}</a>
-      <a href="#/status" data-r="requests"><span class="mdi mdi-clipboard-text-outline"></span>${t("nav.status")}<b class="dot hidden" data-mbadge="requests"></b></a>
-      <a href="#/scan" data-r="scan" class="fab"><span class="mdi mdi-qrcode-scan"></span></a>
-      <a href="#/return" data-r="return"><span class="mdi mdi-keyboard-return"></span>${t("nav.returnItem")}</a>
-      <a href="#/more" data-r="more"><span class="mdi mdi-dots-grid"></span>${t("nav.more")}</a>`;
+      <a href="#/dashboard" data-r="dashboard"><span class="mdi mdi-home-variant-outline"></span><span class="nav-label">${t("nav.home")}</span></a>
+      <a href="#/requests" data-r="requests"><span class="mdi mdi-clipboard-text-outline"></span><span class="nav-label">${t("nav.approvals")}</span><b class="dot hidden" data-mbadge="requests"></b></a>
+      <a href="#/scan" data-r="scan" class="fab" aria-label="${t("nav.scan")}"><span class="mdi mdi-qrcode-scan"></span></a>
+      <a href="#/cart" data-r="cart"><span class="mdi mdi-cart-outline"></span><span class="nav-label">${t("nav.cart")}</span><b class="dot hidden" id="cdot"></b></a>
+      <a href="#/more" data-r="more"><span class="mdi mdi-dots-grid"></span><span class="nav-label">${t("nav.more")}</span></a>` : `
+      <a href="#/dashboard" data-r="dashboard"><span class="mdi mdi-home-variant-outline"></span><span class="nav-label">${t("nav.home")}</span></a>
+      <a href="#/status" data-r="requests"><span class="mdi mdi-clipboard-text-outline"></span><span class="nav-label">${t("nav.status")}</span><b class="dot hidden" data-mbadge="requests"></b></a>
+      <a href="#/scan" data-r="scan" class="fab" aria-label="${t("nav.scan")}"><span class="mdi mdi-qrcode-scan"></span></a>
+      <a href="#/return" data-r="return"><span class="mdi mdi-keyboard-return"></span><span class="nav-label">${t("simple.return")}</span></a>
+      <a href="#/more" data-r="more"><span class="mdi mdi-dots-grid"></span><span class="nav-label">${t("nav.more")}</span></a>`;
   app.innerHTML = `<div class="m-shell"><header class="m-top">
       <button class="icon-btn hidden" id="m-back"><span class="mdi mdi-arrow-left"></span></button>
-      <img src="img/kiilogo.png" id="m-logo"><div class="grow"><b id="m-title">KII Store</b><small>CENTRAL STORE</small></div>
+      <img src="img/kiilogo.png" id="m-logo" alt="KII emblem"><div class="grow"><b id="m-title">KII Store</b><small>CENTRAL STORE</small></div>
       <button class="icon-btn" id="m-bell"><span class="mdi mdi-bell-outline"></span><b class="dot hidden" id="bdot"></b></button></header>
     <main class="m-body"></main>
     <nav class="m-nav">${nav}</nav></div>`;

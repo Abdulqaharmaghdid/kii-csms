@@ -11,7 +11,7 @@ from .models import AuditLog, Category, Item, Notification, Project, RequestLine
 from .security import hash_secret, normalize_answer, verify_secret
 
 CATS = [
-    ("Electronics", "Boards, sensors, ICs and modules", "#714B67"),
+    ("Electronics", "Boards, sensors, ICs and modules", "#0044D8"),
     ("Mechanical", "Bearings, fasteners, motors", "#017E84"),
     ("Tools", "Hand and power tools", "#C4A052"),
     ("3D Printing", "Filaments, nozzles, resins", "#E46E78"),

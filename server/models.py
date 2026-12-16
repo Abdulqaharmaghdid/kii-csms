@@ -51,7 +51,7 @@ class Category(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(120), unique=True)
     description: Mapped[str] = mapped_column(String(250), default="")
-    color: Mapped[str] = mapped_column(String(10), default="#714B67")
+    color: Mapped[str] = mapped_column(String(10), default="#0044D8")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
     items: Mapped[list["Item"]] = relationship(back_populates="category")

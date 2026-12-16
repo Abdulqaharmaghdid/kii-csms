@@ -8,9 +8,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from ..config import ASSETS_DIR
 
-INK = (33, 27, 46)
-PLUM = (113, 75, 103)
-GOLD = (196, 160, 82)
+INK = (23, 32, 51)
+PLUM = (0, 68, 216)
+GOLD = (166, 206, 57)
 
 
 def _font(size: int, bold: bool = False):
@@ -54,13 +54,14 @@ def build_label(part_number: str, name: str, location: str = "") -> bytes:
     if logo_path.exists():
         try:
             logo = Image.open(logo_path).convert("RGBA")
-            logo.thumbnail((70, 70))
-            img.paste(logo, (34, 16), logo)
-            x_text = 34 + logo.width + 18
+            logo.thumbnail((148, 58))
+            d.rounded_rectangle([24, 17, 190, 91], radius=16, fill="white")
+            img.paste(logo, (107 - logo.width // 2, 54 - logo.height // 2), logo)
+            x_text = 210
         except OSError:
             pass
     d.text((x_text, 22), "KII CENTRAL STORE", font=_font(34, True), fill="white")
-    d.text((x_text, 62), "Kurdistan Innovation Institute", font=_font(20), fill=(240, 226, 196))
+    d.text((x_text, 62), "Kurdistan Innovation Institute", font=_font(20), fill=(226, 244, 190))
 
     bc = _barcode_image(part_number)
     bc.thumbnail((W - 100, 190))

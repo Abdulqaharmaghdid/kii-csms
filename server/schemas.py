@@ -94,7 +94,7 @@ class UserUpdateIn(BaseModel):
 class CategoryIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=250)
-    color: str = Field(default="#714B67", pattern=r"^#[0-9A-Fa-f]{6}$")
+    color: str = Field(default="#0044D8", pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
 class ItemIn(BaseModel):
