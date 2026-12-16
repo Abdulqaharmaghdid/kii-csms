@@ -26,6 +26,7 @@ const NAV = [
 ];
 const USER_NAV = [
   ["nav.actions", "dashboard", "nav.home", "home-variant-outline"],
+  ["nav.actions", "scan", "nav.scan", "qrcode-scan"],
   ["nav.actions", "request", "nav.requestItem", "cart-plus"],
   ["nav.actions", "return", "nav.returnItem", "keyboard-return"],
   ["nav.activity", "status", "nav.myActivity", "clipboard-text-outline"],
@@ -63,7 +64,7 @@ function render() {
   if (!api.token) { shellMode = null; stopPolling(); (authRoutes[route] || welcome)(params); return; }
   if (route in authRoutes) return go("dashboard");
   if (api.user?.must_change_password && route !== "account") return go("account");
-  const simpleRoutes = new Set(["dashboard", "request", "return", "status", "notifications", "account", "settings", "about", "more"]);
+  const simpleRoutes = new Set(["dashboard", "scan", "request", "return", "status", "notifications", "account", "settings", "about", "more"]);
   const neededPermission = ROUTE_PERMISSION[route];
   if (!api.isAdmin && !simpleRoutes.has(route) && (!neededPermission || !api.can(neededPermission))) return go("dashboard");
   const mobile = mq.matches;
@@ -263,7 +264,7 @@ function buildMobileShell() {
       <a href="#/more" data-r="more"><span class="mdi mdi-dots-grid"></span>${t("nav.more")}</a>` : `
       <a href="#/dashboard" data-r="dashboard"><span class="mdi mdi-home-variant-outline"></span>${t("nav.home")}</a>
       <a href="#/status" data-r="requests"><span class="mdi mdi-clipboard-text-outline"></span>${t("nav.status")}<b class="dot hidden" data-mbadge="requests"></b></a>
-      <a href="#/request" data-r="request" class="fab"><span class="mdi mdi-plus"></span></a>
+      <a href="#/scan" data-r="scan" class="fab"><span class="mdi mdi-qrcode-scan"></span></a>
       <a href="#/return" data-r="return"><span class="mdi mdi-keyboard-return"></span>${t("nav.returnItem")}</a>
       <a href="#/more" data-r="more"><span class="mdi mdi-dots-grid"></span>${t("nav.more")}</a>`;
   app.innerHTML = `<div class="m-shell"><header class="m-top">

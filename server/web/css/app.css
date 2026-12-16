@@ -335,6 +335,11 @@ table.t { width: 100%; border-collapse: separate; border-spacing: 0; }
 .scan-input .input { padding-right: 86px; width: 100%; }
 .scan-tools { position: absolute; right: 5px; display: flex; gap: 2px; }
 .scan-tools .icon-btn { width: 36px; height: 36px; color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.simple-live-scan { width: 100%; max-width: 540px; margin: 0 auto; }
+.scan-actions { align-items: stretch; }
+.scan-photo-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
+.scan-photo-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.scan-result { min-height: 48px; margin: 8px 0 14px; display: flex; align-items: center; }
 .stars { display: flex; gap: 6px; align-items: center; min-height: 44px; }
 .stars button { border: 0; background: transparent; padding: 3px; cursor: pointer; color: var(--line-2); font-size: 31px; line-height: 1; transition: .15s; }
 .stars button.on { color: #E4B73F; text-shadow: 0 2px 8px rgba(196,160,82,.35); }

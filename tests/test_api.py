@@ -103,6 +103,13 @@ def test_security_validation_and_request_return_workflow():
     assert user_changed.status_code == 200
     normal = auth(user_changed.json()["token"])
 
+    scanned_item = client.get("/api/items/by-code/EL-TEST-1", headers=normal)
+    assert scanned_item.status_code == 200
+    assert scanned_item.json()["part_number"] == "EL-TEST-1"
+    assert "cost" not in scanned_item.json()
+    prefixed_scan = client.get("/api/items/by-code/KII:EL-TEST-1", headers=normal)
+    assert prefixed_scan.status_code == 200
+
     projects_for_user = client.get("/api/projects", headers=normal)
     assert projects_for_user.status_code == 200
     assert "budget" not in projects_for_user.json()[0]
@@ -455,3 +462,15 @@ def test_phase2_security_language_photos_stocktake_and_money():
     assert count.status_code == 200, count.text
     assert count.json()["results"][0]["difference"] == -1
     assert client.get(f"/api/items/{item_id}", headers=admin).json()["qty"] == 2
+
+
+def test_normal_user_scanner_route_is_enabled_in_frontend():
+    """Regression: normal users must be able to open the scan route, not only staff."""
+    root = Path(__file__).resolve().parents[1]
+    app_js = (root / "server/web/js/app.js").read_text(encoding="utf-8")
+    simple_js = (root / "server/web/js/simple.js").read_text(encoding="utf-8")
+    assert '"dashboard", "scan", "request", "return", "status"' in app_js
+    assert 'href="#/scan" data-r="scan" class="fab"' in app_js
+    assert '["nav.actions", "scan", "nav.scan", "qrcode-scan"]' in app_js
+    assert 'scan: { title: t("nav.scan")' in simple_js
+    assert 'async function simpleScan' in simple_js

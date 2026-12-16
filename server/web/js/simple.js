@@ -18,6 +18,16 @@ async function stopScanner(scanner) {
   try { scanner.clear(); } catch (e) {}
 }
 
+let userScanner = null;
+async function stopUserScanner() {
+  if (!userScanner) return;
+  const scanner = userScanner;
+  userScanner = null;
+  await stopScanner(scanner);
+}
+window.addEventListener("hashchange", () => { if (!location.hash.startsWith("#/scan")) stopUserScanner(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopUserScanner(); });
+
 function scanWithCamera(input) {
   if (!window.Html5Qrcode) return toast(t("scan.notLoaded"), t("scan.refresh"), "bad");
   if (!window.isSecureContext) return toast(t("scan.needsHttps"), t("scan.useSecure"), "warn");
@@ -113,6 +123,102 @@ async function simpleHome(el) {
   $$(".frequent-item", el).forEach(b => b.onclick = () => { localStorage.setItem("kii.prefillPart", b.dataset.pn); vibrate(20); location.hash = "#/request"; });
 }
 
+async function simpleScan(el, { go }) {
+  const secure = window.isSecureContext;
+  const requestedTarget = localStorage.getItem("kii.scanTarget");
+  const target = requestedTarget === "return" ? "return" : "request";
+  localStorage.removeItem("kii.scanTarget");
+  let currentItem = null, accepting = false, lookupSeq = 0;
+  el.innerHTML = `<div class="simple-form-page scan-page">
+    <div class="simple-head"><div class="ibadge"><span class="mdi mdi-qrcode-scan"></span></div>
+      <div><h1>${t("simple.scanItem")}</h1><p>${t("simple.scanItemDesc")}</p></div></div>
+    <div class="scanner simple-live-scan" id="simple-sc"><div id="reader"></div>
+      <div class="scan-off" id="scan-off"><div><span class="mdi mdi-${secure ? "camera-outline" : "lock-alert-outline"}"></span>
+        <h3 style="margin:10px 0 6px">${secure ? t("simple.startCamera") : t("scan.needsHttps")}</h3>
+        <p class="small" style="opacity:.78;margin:0 0 16px">${secure ? t("scan.point") : t("scan.useSecure")}</p>
+        ${secure ? `<button class="btn gold lg" id="start-scan"><span class="mdi mdi-camera"></span>${t("simple.startCamera")}</button>` : ""}</div></div>
+    </div>
+    <div class="simple-actions two scan-actions">
+      <label class="btn lg scan-photo-btn"><span class="mdi mdi-camera-image"></span>${t("scan.photo")}<input type="file" accept="image/*" capture="environment" id="photo-input"></label>
+      <button class="btn lg" id="manual-focus"><span class="mdi mdi-keyboard-outline"></span>${t("scan.type")}</button>
+    </div>
+    <div class="card simple-card">
+      <div class="field"><label>${t("simple.manualCode")}</label><input class="input" id="scan-code" placeholder="${t("simple.partPlaceholder")}" autocomplete="off"></div>
+      <div class="scan-result" id="scan-result"><span class="muted small">${t("simple.scanWaiting")}</span></div>
+      <button class="btn gold lg block" id="use-item" disabled><span class="mdi mdi-arrow-right-circle-outline"></span>${t("simple.useScannedItem")}</button>
+    </div>
+  </div>`;
+  const input = $("#scan-code", el), result = $("#scan-result", el), use = $("#use-item", el);
+  const drawItem = it => {
+    currentItem = it;
+    result.innerHTML = it ? `<div class="item-preview-row">${it.photo_url ? `<img src="${it.photo_url}" alt="${t("simple.photo")}">` : ""}<span><b>${esc(it.name)}</b><br><span class="mono">${esc(it.part_number)}</span> · ${t("simple.available")} ${esc(it.qty)} ${esc(it.unit)} · ${esc(it.location || t("simple.noLocation"))}</span></div>`
+      : `<span class="muted small">${t("simple.itemNotFound")}</span>`;
+    use.disabled = !it;
+  };
+  const lookup = debounce(async () => {
+    const code = cleanCode(input.value);
+    const seq = ++lookupSeq;
+    if (!code) { currentItem = null; use.disabled = true; result.innerHTML = `<span class="muted small">${t("simple.scanWaiting")}</span>`; return; }
+    let it = null;
+    try { it = await api.get(`/items/by-code/${encodeURIComponent(code)}`); } catch (e) {}
+    if (seq === lookupSeq) drawItem(it);
+  }, 220);
+  input.oninput = lookup;
+  const accept = async raw => {
+    const code = cleanCode(raw);
+    if (!code || accepting) return;
+    accepting = true;
+    vibrate(55);
+    input.value = code;
+    input.dispatchEvent(new Event("input"));
+    await stopUserScanner();
+    toast(t("scan.codeDetected"), code);
+    setTimeout(() => { accepting = false; }, 700);
+  };
+  const start = async () => {
+    if (!window.Html5Qrcode) return toast(t("scan.notLoaded"), t("scan.refresh"), "bad");
+    if (!secure) return toast(t("scan.needsHttps"), t("scan.useSecure"), "warn");
+    $("#scan-off", el).classList.add("hidden");
+    $$(".scan-frame, .scan-line, .scan-msg", el).forEach(x => x.remove());
+    $("#simple-sc", el).insertAdjacentHTML("beforeend", `<div class="scan-frame"></div><div class="scan-line"></div><div class="scan-msg">${t("simple.scanWaiting")}</div>`);
+    await stopUserScanner();
+    const instance = new Html5Qrcode("reader", { formatsToSupport: FORMATS(), verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    userScanner = instance;
+    try {
+      await instance.start({ facingMode: "environment" }, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * .78), height: Math.floor(h * .58) }), aspectRatio: 0.75 }, code => accept(code), () => {});
+      if (userScanner !== instance) await stopScanner(instance);
+    } catch (err) {
+      if (userScanner === instance) userScanner = null;
+      $("#scan-off", el).classList.remove("hidden");
+      $$(".scan-frame, .scan-line, .scan-msg", el).forEach(x => x.remove());
+      toast(t("scan.cameraUnavailable"), String(err).slice(0, 140), "bad");
+    }
+  };
+  if (secure) $("#start-scan", el).onclick = start;
+  $("#manual-focus", el).onclick = () => input.focus();
+  $("#photo-input", el).onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    const host = document.createElement("div");
+    host.id = `simple-photo-scan-${Date.now()}`; host.style.display = "none"; document.body.appendChild(host);
+    try {
+      const scanner = new Html5Qrcode(host.id, { formatsToSupport: FORMATS(), verbose: false });
+      const code = await scanner.scanFile(file, false);
+      scanner.clear();
+      accept(code);
+    } catch (err) {
+      toast(t("scan.noCode"), t("scan.tryClearer"), "warn");
+    } finally {
+      host.remove(); e.target.value = "";
+    }
+  };
+  use.onclick = () => {
+    if (!currentItem) return;
+    localStorage.setItem("kii.prefillPart", currentItem.part_number);
+    vibrate(30);
+    go(target);
+  };
+}
+
 function lineProject(line) { return line.project_code ? `<span class="chip pri">${esc(line.project_code)}</span>` : ""; }
 function lineRating(line) { return line.rating ? `<span class="line-stars">${"★".repeat(line.rating)}${"☆".repeat(5 - line.rating)}</span>` : ""; }
 
@@ -138,6 +244,8 @@ async function itemFlow(el, kind, { go, mobile }) {
       <button class="btn gold lg block" id="submit"><span class="mdi mdi-send"></span>${isReturn ? t("simple.submitReturn") : t("simple.submitRequest")}</button></div>
   </div>`;
   bindScanButtons(el);
+  const partCamera = $(`[data-cam="part"]`, el);
+  if (partCamera) partCamera.onclick = () => { localStorage.setItem("kii.scanTarget", kind); go("scan"); };
   if (!isReturn) ratingControl = bindStars(el);
   const part = $("#part", el), qty = $("#qty", el), project = $("#project", el), note = $("#note", el);
   project.onchange = () => { prefs.project = project.value.trim(); savePrefs(); };
@@ -150,7 +258,7 @@ async function itemFlow(el, kind, { go, mobile }) {
   }, 250);
   part.oninput = preview;
   const prefill = localStorage.getItem("kii.prefillPart");
-  if (prefill && kind === "request") { part.value = prefill; localStorage.removeItem("kii.prefillPart"); preview(); qty.focus(); }
+  if (prefill) { part.value = prefill; localStorage.removeItem("kii.prefillPart"); preview(); qty.focus(); }
 
   const drawLines = () => {
     $("#count", el).textContent = t("simple.itemsCount", { count: lines.length });
@@ -227,6 +335,7 @@ async function statusPage(el) {
 
 export const SIMPLE = {
   dashboard: { title: t("nav.home"), mtitle: "KII Store", render: simpleHome, tab: "dashboard" },
+  scan: { title: t("nav.scan"), mtitle: t("nav.scan"), render: simpleScan, tab: "scan", back: true },
   request: { title: t("nav.requestItem"), mtitle: t("nav.requestItem"), render: (el, ctx) => itemFlow(el, "request", ctx), tab: "request", back: true },
   return: { title: t("nav.returnItem"), mtitle: t("nav.returnItem"), render: (el, ctx) => itemFlow(el, "return", ctx), tab: "return", back: true },
   status: { title: t("nav.myActivity"), mtitle: t("nav.myActivity"), render: statusPage, tab: "requests", back: true },
