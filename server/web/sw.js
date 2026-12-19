@@ -1,7 +1,7 @@
 // Minimal offline shell cache: the app UI loads instantly; data always comes live from the server.
 // Static assets are served cache-first and refreshed in the background (stale-while-revalidate);
 // the HTML entry point is network-first so new versions are picked up immediately.
-const CACHE = "kii-store-v8";
+const CACHE = "kii-store-v9";
 const SHELL = ["/", "/index.html", "/css/app.css", "/js/app.js", "/js/core.js", "/js/pages.js", "/js/mobile.js", "/js/simple.js", "/js/i18n.js", "/js/theme-init.js",
   "/vendor/mdi.css", "/vendor/html5-qrcode.min.js", "/fonts/inter.woff2", "/fonts/materialdesignicons-webfont.woff2", "/fonts/noto-naskh-arabic-400.ttf", "/fonts/noto-naskh-arabic-700.ttf",
   "/img/kiilogo.png", "/img/kii-logo-wide.png", "/img/kiiwp.png", "/img/icon-192.png", "/img/apple-touch-icon.png"];

@@ -525,7 +525,7 @@ async function settingsPage(el, { refresh }) {
       <img src="/api/qr.png?data=${encodeURIComponent(phoneUrl)}" style="width:170px;height:170px;border-radius:14px;border:1px solid var(--line);background:#fff">
       <div class="col grow" style="min-width:240px"><p style="margin:0">Scan this QR code with a phone on the same Wi-Fi to open the store app. Sign in with the same account.</p>
       <div class="kv"><span>Phone address</span><b class="mono">${esc(phoneUrl)}</b><span>PC address</span><span class="mono">${esc(info.http_url || location.origin)}</span><span>This browser</span><span class="mono">${esc(location.origin)}</span><span>Version</span><span>${esc(info.version || "")}</span></div>
-      <p class="muted small" style="margin:0">Use the <b>https://</b> address on phones so the camera scanner works. The first time, the browser warns about the certificate — tap <i>Advanced → Proceed</i>. Then use the browser menu → <i>Add to Home screen</i> to install it like an app.</p></div></div></div></div>`;
+      <p class="muted small" style="margin:0">Use the <b>https://</b> address on phones so the camera scanner works. The first time, the browser warns about the certificate — tap <i>Advanced → Proceed</i>. Then use the browser menu → <i>Add to Home screen</i> to install it like an app.</p></div></div></div>${api.isAdmin ? `<div class="card"><div class="card-h"><h3>${t("backup.title")}</h3><span class="mdi mdi-database-sync-outline" style="font-size:24px;color:var(--primary)"></span></div><p class="muted" style="margin-top:0">${t("backup.desc")}</p><div class="row wrap" style="gap:10px"><button class="btn primary" id="bdl"><span class="mdi mdi-download"></span>${t("backup.download")}</button><button class="btn" id="bmk"><span class="mdi mdi-database-plus-outline"></span>${t("backup.create")}</button><button class="btn" id="btm"><span class="mdi mdi-email-fast-outline"></span>${t("backup.testEmail")}</button></div></div>` : ""}</div>`;
   $$("[data-th]", body).forEach(opt => opt.onclick = () => { prefs.theme = opt.dataset.th; savePrefs(); $$("[data-th]", body).forEach(x => x.classList.toggle("on", x === opt)); toast(t("settings.themeApplied"), opt.textContent.trim()); });
   $("#langset").onchange = async e => {
     prefs.lang = e.target.value; savePrefs(); setLanguage(e.target.value);
@@ -538,6 +538,11 @@ async function settingsPage(el, { refresh }) {
   $("#pp").onchange = e => { prefs.popups = e.target.checked; savePrefs(); };
   $("#bn").onclick = async () => { if (!("Notification" in window)) return toast("Not supported", "This browser has no notification support", "warn");
     const p = await Notification.requestPermission(); toast(p === "granted" ? "Notifications enabled" : "Notifications blocked", "", p === "granted" ? "ok" : "warn"); };
+  if (api.isAdmin) {
+    $("#bdl").onclick = () => download("/backup/download", "kii-store-backup.db.enc");
+    $("#bmk").onclick = async () => { const r = await safe(() => api.post("/backup")); if (r?.ok) toast(t("backup.created", { file: r.file }), "", "ok"); };
+    $("#btm").onclick = async () => { const r = await safe(() => api.post("/test-email")); if (r?.ok) toast(t("backup.testEmailSent", { to: r.to }), "", "ok"); };
+  }
 }
 
 // ================= ACCOUNT =================

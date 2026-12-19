@@ -509,7 +509,7 @@ def test_desktop_admin_command_center_is_enabled_in_frontend():
     assert "rows.some(r => r.notes)" in pages_js
     assert "innerWidth > 1500" in pages_js
     assert "const inlineDetail = !mobile && innerWidth > 1500" in pages_js
-    assert "kii-store-v8" in sw
+    assert "kii-store-v9" in sw
     assert "caches.match(e.request).then" in sw
     assert 'class="nav-text"' in (root / "server/web/js/app.js").read_text(encoding="utf-8")
 
