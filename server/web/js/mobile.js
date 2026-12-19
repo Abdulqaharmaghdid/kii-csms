@@ -42,6 +42,7 @@ const FORMATS = () => window.Html5QrcodeSupportedFormats ? [Html5QrcodeSupported
 
 async function scan(el, ctx) {
   const secure = window.isSecureContext;
+  const projsP = api.get("/projects").catch(() => []);
   el.innerHTML = `<div class="scanner" id="sc"><div id="reader"></div>
       <div class="scan-off" id="off"><div><span class="mdi mdi-${secure ? "camera-outline" : "lock-alert-outline"}"></span>
       <h3 style="margin:10px 0 6px">${secure ? "Tap to start the camera" : "Live camera needs the secure (https) address"}</h3>
@@ -50,7 +51,7 @@ async function scan(el, ctx) {
     <div class="row" style="margin:14px 0"><label class="btn grow" style="position:relative"><span class="mdi mdi-camera-image"></span>Photo scan<input type="file" accept="image/*" capture="environment" id="file" style="position:absolute;inset:0;opacity:0"></label>
       <button class="btn grow" id="type"><span class="mdi mdi-keyboard-outline"></span>Type / search</button></div>
     <div class="m-card"><div class="row"><span class="mdi mdi-briefcase-outline" style="font-size:22px;color:var(--primary)"></span><div class="grow"><div class="muted small">Project ID (kept for next scans)</div>
-      <input class="input" id="proj" list="projlist" value="${esc(prefs.project)}" placeholder="Optional · e.g. PRJ-001" style="height:36px;margin-top:4px"></div></div>${await projectList()}</div>
+      <input class="input" id="proj" list="projlist" value="${esc(prefs.project)}" placeholder="Optional · e.g. PRJ-001" style="height:36px;margin-top:4px"></div></div>${await projectList(await projsP)}</div>
     ${cart.count ? `<a class="btn primary lg block" href="#/cart"><span class="mdi mdi-cart-outline"></span>Review request · ${cart.count} item${cart.count > 1 ? "s" : ""}</a>` : ""}`;
   $("#proj").onchange = e => { prefs.project = e.target.value.trim(); savePrefs(); };
   $("#type").onclick = () => searchSheet();
@@ -84,14 +85,15 @@ async function scan(el, ctx) {
 // bottom sheet: quantity + project + add/submit
 export function itemSheet(it) {
   return new Promise(async resolve => {
+    const [ps, admins] = await Promise.all([api.get("/projects").catch(() => []), api.get("/auth/admins").catch(() => [])]);
     const ov = document.createElement("div"); ov.className = "overlay"; ov.style.background = "rgba(20,12,24,.5)";
     const sh = document.createElement("div"); sh.className = "sheet";
     sh.innerHTML = `<div class="row" style="align-items:flex-start"><div class="ibadge"><span class="mdi mdi-cube-outline"></span></div><div class="grow"><h3>${esc(it.name)}</h3>
       <div class="muted small mono">PN ${esc(it.part_number)}</div></div><button class="icon-btn" data-x><span class="mdi mdi-close"></span></button></div>
       <div class="pill-row">${chip(`Available: ${num(it.qty)} ${it.unit}`, it.qty > 0 ? "ok" : "bad")}${chip(it.location || "No location", "pri")}${it.category ? chip(it.category) : ""}${it.low_stock ? stockChip(it) : ""}</div>
       <div class="center" style="margin:18px 0 6px"><div class="muted small" style="margin-bottom:8px">Quantity</div><div class="stepper lg"><button data-s="-1">−</button><input id="q" value="1" inputmode="numeric"><button data-s="1">+</button></div></div>
-      <div class="col" style="margin-top:14px"><div class="field"><label>Project ID</label><input class="input" id="sp" list="projlist2" value="${esc(prefs.project)}" placeholder="Optional · e.g. PRJ-001">${(await projectList()).replace("projlist", "projlist2")}</div>
-      <div class="field"><label>Approver</label><select class="input" id="sa">${await approverOptions()}</select></div>
+      <div class="col" style="margin-top:14px"><div class="field"><label>Project ID</label><input class="input" id="sp" list="projlist2" value="${esc(prefs.project)}" placeholder="Optional · e.g. PRJ-001">${(await projectList(ps)).replace("projlist", "projlist2")}</div>
+      <div class="field"><label>Approver</label><select class="input" id="sa">${await approverOptions(admins)}</select></div>
       <div class="field"><label>Note</label><input class="input" id="sn" placeholder="Optional"></div>
       <div class="row"><button class="btn lg grow" id="add"><span class="mdi mdi-cart-plus"></span>Add & scan next</button><button class="btn gold lg grow" id="send"><span class="mdi mdi-send"></span>Send now</button></div></div>`;
     const close = v => { ov.remove(); sh.remove(); resolve(v); };
@@ -119,10 +121,11 @@ function searchSheet() {
 
 // ---------- cart ----------
 async function cartPage(el, { go }) {
+  const [admins, ps] = await Promise.all([api.get("/auth/admins").catch(() => []), api.get("/projects").catch(() => [])]);
   el.innerHTML = `<div class="m-card"><div class="row"><b style="font-size:1.15em">Your request</b><span class="chip pri right" id="cc"></span></div><div id="cart"></div>
     <a class="btn block" href="#/scan" style="margin-top:12px"><span class="mdi mdi-qrcode-scan"></span>Scan another item</a></div>
-    <div class="m-card col"><div class="field"><label>Send to administrator</label><select class="input" id="appr">${await approverOptions()}</select></div>
-    <div class="field"><label>Project ID</label><input class="input" id="proj" list="projlist" value="${esc(prefs.project)}" placeholder="Optional · e.g. PRJ-001">${await projectList()}</div>
+    <div class="m-card col"><div class="field"><label>Send to administrator</label><select class="input" id="appr">${await approverOptions(admins)}</select></div>
+    <div class="field"><label>Project ID</label><input class="input" id="proj" list="projlist" value="${esc(prefs.project)}" placeholder="Optional · e.g. PRJ-001">${await projectList(ps)}</div>
     <div class="field"><label>Note</label><input class="input" id="note" placeholder="Purpose / note for the administrator"></div></div>
     <div class="row"><button class="btn lg" id="clr"><span class="mdi mdi-delete-sweep-outline"></span></button><button class="btn gold lg grow" id="send"><span class="mdi mdi-send"></span>Send request</button></div>`;
   const redraw = () => { $("#cart").innerHTML = cartHtml(); $("#cc").textContent = `${cart.count} items · ${cart.units} units`; bindCart(el, redraw); };

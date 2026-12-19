@@ -52,13 +52,52 @@ function pageTitle(page, route) {
 
 // ---------------- router ----------------
 function parse() { const [path, qs] = location.hash.replace(/^#\/?/, "").split("?"); return { route: path || "", params: Object.fromEntries(new URLSearchParams(qs || "")) }; }
-export function go(route, params) { const q = params ? "?" + new URLSearchParams(params) : ""; const h = "#/" + route + q; if (location.hash === h) render(); else location.hash = h; }
+export function go(route, params) { const q = params ? "?" + new URLSearchParams(params) : ""; const h = "#/" + route + q; if (location.hash === h) { api.bust(); render(); } else location.hash = h; }
 window.addEventListener("hashchange", () => render());
 mq.addEventListener("change", () => { shellMode = null; render(); });
 document.addEventListener("language", () => { shellMode = null; render(); });
 
+// Warm a route's API endpoints before the user clicks, so navigation feels instant.
+const PREFETCH = {
+  inventory: [["/categories"], ["/items"]],
+  "add-item": [["/categories"]],
+  categories: [["/categories"]],
+  request: [["/categories"], ["/auth/admins"], ["/projects"], ["/items"]],
+  requests: [],
+  projects: [["/projects"]],
+  history: [["/history/requests"]],
+  users: [["/users"]],
+  notifications: [["/notifications"]],
+  settings: [["/server-info"]],
+  account: [["/auth/me"]],
+  status: [["/requests", { scope: "all" }]],
+  return: [["/projects"]],
+};
+function warm(route) {
+  const spec = route === "dashboard"
+    ? [["/dashboard"], ...(mq.matches ? [["/requests", { scope: api.isAdmin ? "pending" : "all" }]] : [])]
+    : route === "requests"
+      ? [["/requests", { scope: api.hasStaffAccess ? "pending" : "all" }]]
+      : PREFETCH[route];
+  (spec || []).forEach(([p, params]) => api.get(p, params).catch(() => {}));
+}
+const warmLink = e => { const a = e.target?.closest?.("a[href^='#/']"); if (a) warm(a.getAttribute("href").slice(2).split("?")[0]); };
+document.addEventListener("pointerover", warmLink);
+document.addEventListener("pointerdown", warmLink);
+document.addEventListener("focusin", warmLink);
+
+// Skeleton placeholders shown while a page waits for its first data paint.
+let renderSeq = 0;
+function skeletonFor(route, hasHead) {
+  const lines = n => Array.from({ length: n }, () => `<div class="sk sk-line"></div>`).join("");
+  if (route === "dashboard" && !hasHead) return `<div class="sk sk-hero"></div><div class="sk-kpis">${"<div class='sk sk-kpi'></div>".repeat(5)}</div><div class="sk-grid">${"<div class='sk sk-card'></div>".repeat(4)}</div>`;
+  if (["request", "add-item", "settings", "account", "return", "scan", "about", "more", "cart"].includes(route)) return lines(6);
+  return (hasHead ? "" : `<div class="sk sk-head"></div><div class="sk sk-bar"></div>`) + lines(8);
+}
+
 let shellMode = null, timer = null;
 function render() {
+  const seq = ++renderSeq;
   const { route, params } = parse();
   const authRoutes = { "": welcome, welcome, login, register, forgot };
   if (!api.token) { shellMode = null; stopPolling(); (authRoutes[route] || welcome)(params); return; }
@@ -75,6 +114,12 @@ function render() {
   const host = mobile ? $(".m-body") : $(".content");
   host.innerHTML = `<div class="page"></div>`; host.scrollTop = 0; scrollTo(0, 0);
   const el = host.firstElementChild;
+  setTimeout(() => {
+    if (seq !== renderSeq) return;
+    const body = el.querySelector(".body");
+    if (body && !body.childElementCount) body.innerHTML = skeletonFor(route, true);
+    else if (!el.childElementCount) el.innerHTML = skeletonFor(route, false);
+  }, 140);
   const ctx = { params, go, mobile, refresh: render, state, logout };
   if (mobile) {
     $("#m-title").textContent = pageTitle(page, route);
@@ -271,7 +316,7 @@ document.addEventListener("fullscreenchange", () => { const b = $("#fs .mdi"); i
 document.addEventListener("keydown", e => {
   if (!api.token) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#gs")?.focus(); }
-  if (e.key === "F5" && !e.ctrlKey) { e.preventDefault(); render(); }
+  if (e.key === "F5" && !e.ctrlKey) { e.preventDefault(); api.bust(); render(); }
   if ((e.ctrlKey || e.metaKey) && !e.target.closest("input, textarea")) {
     if (e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); history.back(); }
     if (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey)) { e.preventDefault(); history.forward(); }
@@ -319,7 +364,7 @@ async function poll(initial) {
   if (!initial && state.latestId !== null && d.latest_id > state.latestId && d.latest) {
     if (prefs.popups) toast(d.latest.title, d.latest.body.split("\n")[0], "info", () => go(d.latest.ref_type === "request" ? (api.can("approvals") ? "requests" : "status") : "notifications"));
     if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification(d.latest.title, { body: d.latest.body, icon: "img/icon-192.png" });
-    if (["dashboard", "requests", "notifications", "home"].includes(state.current) && !$(".overlay") && !$(".sheet")) render();
+    if (["dashboard", "requests", "notifications", "home"].includes(state.current) && !$(".overlay") && !$(".sheet")) { api.bust(); render(); }
   }
   state.latestId = d.latest_id;
 }

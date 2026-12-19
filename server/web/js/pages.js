@@ -35,7 +35,7 @@ async function dashboard(el, { go }) {
     <div class="dash-hero-side"><div class="dash-logo-card"><img src="img/kii-logo-wide.png" alt="Kurdistan Innovation Institute"></div>
     <div class="dash-hero-actions"><button class="btn hero-btn" id="rf"><span class="mdi mdi-refresh"></span>${t("common.refresh")}</button>${api.isAdmin ? `<a class="btn hero-primary" href="#/requests"><span class="mdi mdi-clipboard-check-outline"></span>${t("dash.reviewRequests")}</a>` : `<a class="btn hero-primary" href="#/request"><span class="mdi mdi-cart-plus"></span>${t("nav.requestItems")}</a>`}</div></div>
   </section><div class="body"></div>`;
-  $("#rf").onclick = () => dashboard(el, { go });
+  $("#rf").onclick = () => { api.bust(); dashboard(el, { go }); };
   const body = $(".body", el);
   body.innerHTML = `<div class="kpis">
     ${kpi("Items in store", num(d.items), `${num(d.total_qty)} units total`, "cube-outline", "#0044D8")}
@@ -76,17 +76,22 @@ async function inventory(el, { params, go, mobile }) {
     <button class="btn" id="locmap"><span class="mdi mdi-map-marker-radius-outline"></span>${t("feature.locations")}</button>
     ${api.can("inventory") ? `<button class="btn" id="stocktake"><span class="mdi mdi-clipboard-list-outline"></span>${t("feature.stockTake")}</button>` : ""}
     ${api.can("inventory") ? `<a class="btn primary" href="#/add-item"><span class="mdi mdi-plus"></span>Add item</a>` : ""}`);
-  const cats = await categories(true);
+  const catsP = categories(true);
+  const firstItems = safe(() => api.get("/items", { q: params.q || "", category_id: params.cat || "", low: params.low ? "true" : "" })).then(r => r || []);
+  const cats = await catsP;
   body.innerHTML = `<div class="toolbar"><div class="input-ic grow" style="min-width:220px"><span class="mdi mdi-magnify"></span><input class="input" id="q" placeholder="Search part number, name, location, category, notes…" value="${esc(params.q || "")}"></div>
     <select class="input" id="cat" style="width:200px"><option value="">All categories</option>${cats.map(c => `<option value="${c.id}" ${params.cat == c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
     <label class="check"><input type="checkbox" id="low" ${params.low ? "checked" : ""}>Low stock only</label><span class="chip pri" id="sum"></span></div>
     <div class="card pad0 tablecard" id="tbl"></div>`;
   let rows = [];
-  const load = async () => {
-    rows = await safe(() => api.get("/items", { q: $("#q").value.trim(), category_id: $("#cat").value, low: $("#low").checked ? "true" : "" })) || [];
+  const drawRows = () => {
     const units = rows.reduce((a, r) => a + r.qty, 0);
     $("#sum").textContent = `${rows.length} items · ${num(units)} units${api.can("inventory") ? " · " + money(rows.reduce((a, r) => a + (r.value || 0), 0)) : ""}`;
     table($("#tbl"), itemCols(rows), rows, { onRow: r => itemDetail(r, () => load()), empty: "No items match your search" });
+  };
+  const load = async () => {
+    rows = await safe(() => api.get("/items", { q: $("#q").value.trim(), category_id: $("#cat").value, low: $("#low").checked ? "true" : "" })) || [];
+    drawRows();
   };
   $("#q").oninput = debounce(load); $("#cat").onchange = load; $("#low").onchange = load;
   $("#exp").onclick = e => exportMenu(e.currentTarget, "/items/export", "kii_inventory", () => ({ q: $("#q").value.trim(), category_id: $("#cat").value }),
@@ -114,7 +119,7 @@ async function inventory(el, { params, go, mobile }) {
         const r = await safe(() => api.post("/stock-counts", { lines, adjust: $("#adjust", ov).checked }), t("feature.countResult"));
         return !!r; } }] }).then(r => { if (r) load(); });
   };
-  await load();
+  rows = await firstItems; drawRows();
 }
 
 export async function itemDetail(it, onChange) {
@@ -235,11 +240,11 @@ export async function submitCart(root, { approverSel = "#appr", projectSel = "#p
   if (r) { cart.clear(); toast(`Request ${r.code} sent`, `${r.total_qty} units · waiting for ${r.approver}`); }
   return r;
 }
-export async function approverOptions() {
-  const admins = await api.get("/auth/admins");
+export async function approverOptions(list) {
+  const admins = list || await api.get("/auth/admins");
   return `<option value="">Any administrator</option>` + admins.map(a => `<option value="${a.id}" ${String(prefs.approver) === String(a.id) ? "selected" : ""}>${esc(a.full_name)}</option>`).join("");
 }
-export async function projectList() { const ps = await api.get("/projects"); return `<datalist id="projlist">${ps.map(p => `<option value="${esc(p.code)}">${esc(p.name)}</option>`).join("")}</datalist>`; }
+export async function projectList(list) { const ps = list || await api.get("/projects"); return `<datalist id="projlist">${ps.map(p => `<option value="${esc(p.code)}">${esc(p.name)}</option>`).join("")}</datalist>`; }
 export function cartHtml() {
   return cart.count ? cart.lines.map(l => `<div class="cart-line"><div class="grow" style="min-width:0"><b>${esc(l.name)}</b><div class="muted small"><span class="mono">${esc(l.part_number)}</span> · ${esc(l.location || "—")} · max ${l.max}</div></div>
     <div class="stepper"><button data-cm="${l.id}" data-d="-1">−</button><input data-ci="${l.id}" value="${l.qty}" inputmode="numeric"><button data-cm="${l.id}" data-d="1">+</button></div>
@@ -253,27 +258,29 @@ export function bindCart(root, redraw) {
 }
 async function requestPage(el, { go }) {
   const body = head(el, "Request Items", "Search the store, add one or more items, choose an approver and send.");
-  const cats = await categories(true);
+  const [cats, admins, projs, firstItems] = await Promise.all([
+    categories(true), api.get("/auth/admins"), api.get("/projects"),
+    safe(() => api.get("/items")).then(r => r || [])]);
   body.innerHTML = `<div class="split"><div class="card"><div class="toolbar"><div class="input-ic grow"><span class="mdi mdi-magnify"></span><input class="input" id="q" placeholder="Search part number, name, category, location…"></div>
     <select class="input" id="cat" style="width:180px"><option value="">All categories</option>${cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div><div id="res"></div></div>
     <div class="card sticky"><div class="card-h"><h3>Your request</h3><span class="chip pri right" id="cc"></span></div><div id="cart"></div>
-    <div class="col" style="margin-top:14px">${field("Preferred administrator", `<select class="input" id="appr">${await approverOptions()}</select>`)}
-    ${field("Project ID", `<input class="input" id="proj" list="projlist" value="${esc(prefs.project)}" placeholder="Optional · e.g. PRJ-001">${await projectList()}`, "Items will be counted in this project's inventory")}
+    <div class="col" style="margin-top:14px">${field("Preferred administrator", `<select class="input" id="appr">${await approverOptions(admins)}</select>`)}
+    ${field("Project ID", `<input class="input" id="proj" list="projlist" value="${esc(prefs.project)}" placeholder="Optional · e.g. PRJ-001">${await projectList(projs)}`, "Items will be counted in this project's inventory")}
     ${field("Note", inp("note", { ph: "Purpose / note for the administrator" }))}
     <div class="row"><button class="btn" id="clr"><span class="mdi mdi-delete-sweep-outline"></span>Clear</button><button class="btn gold grow" id="send"><span class="mdi mdi-send"></span>Send request</button></div></div></div></div>`;
   const redraw = () => { $("#cart").innerHTML = cartHtml(); $("#cc").textContent = `${cart.count} items · ${cart.units} units`; bindCart(body, redraw); };
-  const load = async () => {
-    const rows = await safe(() => api.get("/items", { q: $("#q").value.trim(), category_id: $("#cat").value })) || [];
+  const drawRows = rows => {
     table($("#res"), [{ k: "part_number", label: "Part number", strong: true, render: r => `<span class="mono">${esc(r.part_number)}</span>` }, { k: "name", label: "Name" },
       { k: "location", label: "Location" }, { k: "qty", label: "Available", num: true, render: r => chip(`${r.qty} ${r.unit}`, r.qty <= 0 ? "bad" : r.low_stock ? "warn" : "ok") },
       { k: "add", label: "", sort: false, render: r => `<button class="btn sm primary" data-add="${r.id}" ${r.qty <= 0 ? "disabled" : ""}><span class="mdi mdi-cart-plus"></span>Add</button>` }],
       rows, { onRow: r => itemDetail(r).then(redraw), empty: "No items found" });
     $$("[data-add]", body).forEach(b => b.onclick = () => { const it = rows.find(r => r.id == b.dataset.add); cart.add(it, 1); toast("Added to request", `${it.name} × 1`); redraw(); });
   };
+  const load = async () => drawRows(await safe(() => api.get("/items", { q: $("#q").value.trim(), category_id: $("#cat").value })) || []);
   $("#q").oninput = debounce(load); $("#cat").onchange = load;
   $("#clr").onclick = () => { cart.clear(); redraw(); };
   $("#send").onclick = async () => { const r = await submitCart(body); if (r) go("requests", { tab: "mine" }); };
-  redraw(); await load();
+  redraw(); drawRows(firstItems);
 }
 
 // ================= REQUESTS =================

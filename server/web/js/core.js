@@ -18,6 +18,11 @@ export function savePrefs() {
 
 // ---------------- API ----------------
 export class ApiError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
+// Short-lived cache for GET responses: revisiting a page within the TTL renders
+// instantly from memory; any successful write clears everything. Volatile
+// polling endpoints (notifications/unread) always hit the network.
+const GET_TTL = 20000;
+const _getCache = new Map(), _inflight = new Map();
 export const api = {
   token: localStorage.getItem("kii.token") || "",
   user: JSON.parse(localStorage.getItem("kii.user") || "null"),
@@ -25,15 +30,8 @@ export const api = {
   get isAdmin() { return this.user?.role === "admin"; },
   can(permission) { return this.isAdmin || (this.user?.permissions || []).includes(permission); },
   get hasStaffAccess() { return this.isAdmin || !!(this.user?.permissions || []).length; },
-  async req(method, path, body, { raw = false, params } = {}) {
-    let url = "/api" + path;
-    if (params) {
-      const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""));
-      if ([...q].length) url += "?" + q;
-    }
-    const headers = {};
-    if (this.token) headers.Authorization = "Bearer " + this.token;
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+  bust() { _getCache.clear(); },
+  async _fetch(url, method, headers, body, raw, path) {
     let r;
     try { r = await fetch(url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }); this.online = true; }
     catch (e) { this.online = false; throw new ApiError("Cannot reach the store server. Check your Wi-Fi connection.", 0); }
@@ -45,6 +43,32 @@ export const api = {
     }
     return raw ? r.blob() : r.json();
   },
+  async req(method, path, body, { raw = false, params } = {}) {
+    let url = "/api" + path;
+    if (params) {
+      const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""));
+      if ([...q].length) url += "?" + q;
+    }
+    const headers = {};
+    if (this.token) headers.Authorization = "Bearer " + this.token;
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const cacheable = method === "GET" && !raw && !path.startsWith("/notifications/unread");
+    if (cacheable) {
+      const hit = _getCache.get(url);
+      if (hit && hit.until > Date.now()) return hit.data;
+      let p = _inflight.get(url);
+      if (!p) {
+        p = this._fetch(url, method, headers, body, raw, path)
+          .then(d => { _getCache.set(url, { until: Date.now() + GET_TTL, data: d }); return d; })
+          .finally(() => _inflight.delete(url));
+        _inflight.set(url, p);
+      }
+      return p;
+    }
+    const d = await this._fetch(url, method, headers, body, raw, path);
+    if (method !== "GET") this.bust();
+    return d;
+  },
   get(p, params) { return this.req("GET", p, undefined, { params }); },
   post(p, b = {}) { return this.req("POST", p, b); },
   put(p, b = {}) { return this.req("PUT", p, b); },
@@ -54,6 +78,7 @@ export const api = {
     const fd = new FormData(); fd.append("file", file);
     const r = await fetch("/api" + p, { method: "POST", headers: this.token ? { Authorization: "Bearer " + this.token } : {}, body: fd });
     if (!r.ok) { let msg = r.statusText; try { msg = (await r.json()).detail || msg; } catch (e) {} throw new ApiError(msg, r.status); }
+    this.bust();
     return r.json();
   },
   async login(username, password, remember = true, otp = "") {
@@ -63,6 +88,7 @@ export const api = {
     return d.user;
   },
   setSession(token, user, remember = true) {
+    this.bust();
     this.token = token; this.user = user;
     localStorage.setItem("kii.remember", remember ? "1" : "0");
     if (remember) {
@@ -75,7 +101,7 @@ export const api = {
       localStorage.removeItem("kii.user");
     }
   },
-  clear() { this.token = ""; this.user = null; localStorage.removeItem("kii.token"); localStorage.removeItem("kii.user"); localStorage.removeItem("kii.remember"); sessionStorage.removeItem("kii.token"); },
+  clear() { this.bust(); this.token = ""; this.user = null; localStorage.removeItem("kii.token"); localStorage.removeItem("kii.user"); localStorage.removeItem("kii.remember"); sessionStorage.removeItem("kii.token"); },
 };
 if (!api.token && sessionStorage.getItem("kii.token")) api.token = sessionStorage.getItem("kii.token");
 
