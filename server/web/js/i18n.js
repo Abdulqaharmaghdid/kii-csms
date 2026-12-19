@@ -20,6 +20,7 @@ const EN = {
 ,"onboard.title":"Welcome to KII Store","onboard.scan":"Scan or type the item part number","onboard.qty":"Choose the quantity and project","onboard.send":"Send once — then follow it in My activity"
 ,"settings.mobileApp":"Mobile app","settings.mobileAppDesc":"Install KII Store on your phone for quick access, camera scanning and a full-screen app experience.","settings.installWebApp":"Install web app","settings.downloadApk":"Download Android APK","settings.mobileInstallHelp":"Android: download and open the APK, then allow installation from your browser if asked. iPhone: use Share → Add to Home Screen."
 ,"settings.installIosApp":"Install iPhone app","settings.iosInstallTitle":"Install on iPhone","settings.iosStep1":"Open KII Store in Safari and tap the Share button.","settings.iosStep2":"Scroll down and choose Add to Home Screen.","settings.iosStep3":"Tap Add. KII Store will appear on your home screen.","settings.iosInstallNote":"Open KII Store from the home screen for the full-screen app experience and reliable camera scanning.","settings.iosInstalled":"KII Store is already installed on this home screen."
+,"dash.goodMorning":"Good morning","dash.goodAfternoon":"Good afternoon","dash.goodEvening":"Good evening","dash.operations":"Central store operations","dash.subtitle":"Inventory, approvals, projects and activity — managed from one professional command center.","dash.awaiting":"{count} awaiting decision","dash.unitsInStore":"{count} units in store","dash.reviewRequests":"Review requests","common.refresh":"Refresh"
 
 };
 
@@ -44,6 +45,7 @@ const CKB = {
 ,"onboard.title":"بەخێربێیت بۆ KII Store","onboard.scan":"ژمارەی کاڵاکە سکان بکە یان بنووسە","onboard.qty":"ژمارە و پرۆژەکە هەڵبژێرە","onboard.send":"جارێک بینێرە — پاشان لە چالاکییەکانم بەدوایدا بگەڕێ"
 ,"settings.mobileApp":"ئەپی مۆبایل","settings.mobileAppDesc":"KII Store لە مۆبایلەکەت دابمەزرێنە بۆ گەیشتنی خێرا، سکانی کامێرا و ئەزموونی ئەپی پڕ-شاشە.","settings.installWebApp":"ئەپی وێب دابمەزرێنە","settings.downloadApk":"داگرتنی APKی ئەندرۆید","settings.mobileInstallHelp":"ئەندرۆید: APKەکە دابگرە و بیەکەرەوە، ئەگەر داوا کرا ڕێگە بدە بە دامەزراندن لە وێبگەڕەکەوە. ئایفۆن: Share → Add to Home Screen بەکاربهێنە."
 ,"settings.installIosApp":"ئەپی ئایفۆن دابمەزرێنە","settings.iosInstallTitle":"دامەزراندن لە ئایفۆن","settings.iosStep1":"KII Store لە سافاری بکەرەوە و دوگمەی Share دابگرە.","settings.iosStep2":"بکەیشەڕەوە خوارەوە و Add to Home Screen هەڵبژێرە.","settings.iosStep3":"Add دابگرە. KII Store لە شاشەی سەرەکی دەردەکەوێت.","settings.iosInstallNote":"بۆ ئەزموونی ئەپی پڕ-شاشە و سکانی کامێرای جێگیر، دوای دامەزراندن KII Store لە شاشەی سەرەکییەوە بکەرەوە.","settings.iosInstalled":"KII Store پێشتر لە شاشەی سەرەکی دامەزراوە."
+,"dash.goodMorning":"بەیانیت باش","dash.goodAfternoon":"ئێوارەت باش","dash.goodEvening":"ئێوارەت باش","dash.operations":"ئیشەکانی کۆگای ناوەندی","dash.subtitle":"کۆگا، پەسەندکردنەکان، پڕۆژەکان و چالاکییەکان — لە یەک ناوەندی پیشەگەڕای یەکگرتوودا بەڕێوە دەبرێن.","dash.awaiting":"{count} چاوەڕوانی بڕیارە","dash.unitsInStore":"{count} دانە لە کۆگادایە","dash.reviewRequests":"پێداچوونەوە بۆ داواکارییەکان","common.refresh":"نوێکردنەوە"
 
 };
 
@@ -68,6 +70,7 @@ const AR = {
 ,"onboard.title":"مرحباً بك في KII Store","onboard.scan":"امسح أو اكتب رقم قطعة المادة","onboard.qty":"اختر الكمية والمشروع","onboard.send":"أرسل مرة واحدة — ثم تابعه في نشاطي"
 ,"settings.mobileApp":"تطبيق الهاتف","settings.mobileAppDesc":"ثبّت KII Store على هاتفك للوصول السريع ومسح الكاميرا وتجربة تطبيق بملء الشاشة.","settings.installWebApp":"تثبيت تطبيق الويب","settings.downloadApk":"تنزيل APK لأندرويد","settings.mobileInstallHelp":"أندرويد: نزّل ملف APK وافتحه، ثم اسمح بالتثبيت من المتصفح إذا طُلب منك. آيفون: استخدم مشاركة ← إضافة إلى الشاشة الرئيسية."
 ,"settings.installIosApp":"تثبيت تطبيق آيفون","settings.iosInstallTitle":"التثبيت على آيفون","settings.iosStep1":"افتح KII Store في Safari واضغط زر مشاركة.","settings.iosStep2":"مرر للأسفل واختر إضافة إلى الشاشة الرئيسية.","settings.iosStep3":"اضغط إضافة. سيظهر KII Store على شاشتك الرئيسية.","settings.iosInstallNote":"افتح KII Store من الشاشة الرئيسية لتجربة تطبيق بملء الشاشة ومسح كاميرا موثوق.","settings.iosInstalled":"KII Store مثبت مسبقاً على هذه الشاشة الرئيسية."
+,"dash.goodMorning":"صباح الخير","dash.goodAfternoon":"مساء الخير","dash.goodEvening":"مساء الخير","dash.operations":"عمليات المخزن المركزي","dash.subtitle":"المخزون والموافقات والمشاريع والنشاط — تُدار من مركز قيادة مهني واحد.","dash.awaiting":"{count} بانتظار القرار","dash.unitsInStore":"{count} وحدة في المخزن","dash.reviewRequests":"مراجعة الطلبات","common.refresh":"تحديث"
 
 };
 const MESSAGES = { en: EN, ckb: CKB, ar: AR };

@@ -231,7 +231,7 @@ function navHtml() {
     if (needed && !api.can(needed)) continue;
     if (s !== sec) { html += `<h6>${t(s)}</h6>`; sec = s; }
     const label = t(labelKey);
-    html += `<a href="#/${r}" data-r="${r}" title="${esc(label)}"><span class="mdi mdi-${ic}"></span><span>${esc(label)}</span><b class="badge hidden" data-badge="${r}"></b></a>`;
+    html += `<a href="#/${r}" data-r="${r}" title="${esc(label)}"><span class="mdi mdi-${ic}"></span><span class="nav-text">${esc(label)}</span><b class="badge hidden" data-badge="${r}"></b></a>`;
   }
   return html;
 }

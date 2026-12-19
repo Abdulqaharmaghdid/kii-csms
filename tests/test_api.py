@@ -494,3 +494,21 @@ def test_mobile_install_and_compact_layout_are_enabled_in_frontend():
     assert "body { font-size: 14.5px; }" in css
     assert ".m-nav { height: calc(64px" in css
     assert ".simple-action { min-height: 96px" in css
+
+def test_desktop_admin_command_center_is_enabled_in_frontend():
+    """Regression: desktop admin gets the command-center dashboard and responsive data tables."""
+    root = Path(__file__).resolve().parents[1]
+    pages_js = (root / "server/web/js/pages.js").read_text(encoding="utf-8")
+    css = (root / "server/web/css/app.css").read_text(encoding="utf-8")
+    sw = (root / "server/web/sw.js").read_text(encoding="utf-8")
+    assert "dash-hero" in pages_js
+    assert 't("dash.operations")' in pages_js
+    assert ".dash-hero" in css
+    assert "grid-template-columns: 278px 1fr" in css
+    assert "table.t { width: max-content; min-width: 100%;" in css
+    assert "rows.some(r => r.notes)" in pages_js
+    assert "innerWidth > 1500" in pages_js
+    assert "const inlineDetail = !mobile && innerWidth > 1500" in pages_js
+    assert "kii-store-v7" in sw
+    assert 'class="nav-text"' in (root / "server/web/js/app.js").read_text(encoding="utf-8")
+

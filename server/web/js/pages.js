@@ -9,7 +9,7 @@ const head = (el, title, sub, actions = "") => {
 };
 const kpi = (label, value, sub, icon, color) => `<div class="card kpi" style="--c:${color}"><div class="lbl">${esc(label)}</div>
   <div class="ibadge" style="--c:${color}"><span class="mdi mdi-${icon}"></span></div><div class="val">${value}</div><div class="muted small">${esc(sub)}</div></div>`;
-const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
+const greet = () => { const h = new Date().getHours(); return t(h < 12 ? "dash.goodMorning" : h < 18 ? "dash.goodAfternoon" : "dash.goodEvening"); };
 
 // ================= DASHBOARD =================
 const APPS = [
@@ -26,10 +26,17 @@ const APPS = [
 ];
 export const appTiles = () => APPS.filter(a => !a[5] || api.isAdmin);
 async function dashboard(el, { go }) {
-  const body = head(el, `${greet()}, ${api.user.full_name.split(" ")[0]}`, `Here is what is happening in the Central Store today · ${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`,
-    `<button class="btn" id="rf"><span class="mdi mdi-refresh"></span>Refresh</button>${api.isAdmin ? "" : `<a class="btn primary" href="#/request"><span class="mdi mdi-cart-plus"></span>Request items</a>`}`);
-  $("#rf").onclick = () => dashboard(el, { go });
   const d = await api.get("/dashboard");
+  const firstName = api.user.full_name.split(" ")[0];
+  const today = new Date().toLocaleDateString(document.documentElement.lang || undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  el.innerHTML = `<section class="dash-hero"><div class="dash-hero-copy"><div class="dash-kicker"><span class="mdi mdi-shield-check-outline"></span>${t("dash.operations")}</div>
+    <h1>${esc(greet())}, ${esc(firstName)}</h1><p>${t("dash.subtitle")}</p>
+    <div class="dash-hero-meta"><span><span class="mdi mdi-calendar-month-outline"></span>${esc(today)}</span><span><span class="mdi mdi-clock-outline"></span>${t("dash.awaiting", { count: num(d.pending) })}</span><span><span class="mdi mdi-package-variant"></span>${t("dash.unitsInStore", { count: num(d.total_qty) })}</span></div></div>
+    <div class="dash-hero-side"><div class="dash-logo-card"><img src="img/kii-logo-wide.png" alt="Kurdistan Innovation Institute"></div>
+    <div class="dash-hero-actions"><button class="btn hero-btn" id="rf"><span class="mdi mdi-refresh"></span>${t("common.refresh")}</button>${api.isAdmin ? `<a class="btn hero-primary" href="#/requests"><span class="mdi mdi-clipboard-check-outline"></span>${t("dash.reviewRequests")}</a>` : `<a class="btn hero-primary" href="#/request"><span class="mdi mdi-cart-plus"></span>${t("nav.requestItems")}</a>`}</div></div>
+  </section><div class="body"></div>`;
+  $("#rf").onclick = () => dashboard(el, { go });
+  const body = $(".body", el);
   body.innerHTML = `<div class="kpis">
     ${kpi("Items in store", num(d.items), `${num(d.total_qty)} units total`, "cube-outline", "#0044D8")}
     ${kpi(api.isAdmin ? "Pending requests" : "My pending", num(d.pending), "Awaiting decision", "clock-outline", "#D99A1E")}
@@ -53,14 +60,14 @@ async function dashboard(el, { go }) {
 // ================= INVENTORY =================
 let catCache = null;
 export async function categories(force = false) { if (!catCache || force) catCache = await api.get("/categories"); return catCache; }
-const itemCols = () => [
+const itemCols = (rows = []) => [
   { k: "part_number", label: "Part number", strong: true, render: r => `<span class="mono">${esc(r.part_number)}</span>` },
   { k: "name", label: "Name" }, { k: "location", label: "Location" }, { k: "category", label: "Category" },
   { k: "qty", label: "Qty", num: true, render: r => `<b>${num(r.qty)}</b> <span class="muted small">${esc(r.unit)}</span>` },
   ...(api.can("inventory") ? [{ k: "supplier", label: "Supplier" }, { k: "cost", label: "Unit cost", num: true, render: r => money(r.cost) },
     { k: "value", label: "Value", num: true, render: r => money(r.value) }] : []),
   { k: "status", label: "Status", sortVal: r => r.qty - r.min_qty, render: stockChip },
-  { k: "notes", label: "Notes", render: r => `<span class="muted">${esc(r.notes)}</span>` },
+  ...(rows.some(r => r.notes) ? [{ k: "notes", label: "Notes", render: r => `<span class="muted">${esc(r.notes)}</span>` }] : []),
 ];
 async function inventory(el, { params, go, mobile }) {
   const body = head(el, "Inventory", "All items in the Central Store", `
@@ -79,7 +86,7 @@ async function inventory(el, { params, go, mobile }) {
     rows = await safe(() => api.get("/items", { q: $("#q").value.trim(), category_id: $("#cat").value, low: $("#low").checked ? "true" : "" })) || [];
     const units = rows.reduce((a, r) => a + r.qty, 0);
     $("#sum").textContent = `${rows.length} items · ${num(units)} units${api.can("inventory") ? " · " + money(rows.reduce((a, r) => a + (r.value || 0), 0)) : ""}`;
-    table($("#tbl"), itemCols(), rows, { onRow: r => itemDetail(r, () => load()), empty: "No items match your search" });
+    table($("#tbl"), itemCols(rows), rows, { onRow: r => itemDetail(r, () => load()), empty: "No items match your search" });
   };
   $("#q").oninput = debounce(load); $("#cat").onchange = load; $("#low").onchange = load;
   $("#exp").onclick = e => exportMenu(e.currentTarget, "/items/export", "kii_inventory", () => ({ q: $("#q").value.trim(), category_id: $("#cat").value }),
@@ -311,12 +318,13 @@ async function requestsPage(el, { params, mobile }) {
   const body = head(el, api.can("approvals") ? "Requests" : "My Requests", api.can("approvals") ? "Approve or reject requests · stock is reduced automatically after approval" : "Track the status of your requests",
     `<div class="tabs" id="tabs">${tabs.map(([k, l]) => `<button data-t="${k}">${l}</button>`).join("")}</div><button class="btn" id="pr"><span class="mdi mdi-printer-outline"></span>Print</button>
      <a class="btn primary" href="#/${mobile ? "scan" : "request"}"><span class="mdi mdi-plus"></span>New request</a>`);
+  const inlineDetail = !mobile && innerWidth > 1500;
   body.innerHTML = `<div class="toolbar"><div class="input-ic grow"><span class="mdi mdi-magnify"></span><input class="input" id="q" placeholder="Filter by code, requester, item, project…"></div><span class="chip pri" id="cnt"></span></div>
-    <div class="${mobile ? "" : "split"}"><div class="card pad0 tablecard" id="tbl"></div>${mobile ? "" : `<div class="card sticky" id="det"><div class="empty"><span class="mdi mdi-gesture-tap"></span>Select a request to see details</div></div>`}</div>`;
+    <div class="${inlineDetail ? "split" : ""}"><div class="card pad0 tablecard" id="tbl"></div>${inlineDetail ? `<div class="card sticky" id="det"><div class="empty"><span class="mdi mdi-gesture-tap"></span>Select a request to see details</div></div>` : ""}</div>`;
   let rows = [], sel = null;
   const show = r => {
     sel = r.id;
-    if (mobile) return showRequest(r, load);
+    if (!inlineDetail) return showRequest(r, load);
     $("#det").innerHTML = requestDetailHtml(r) + requestActions(r); bindRequestActions($("#det"), r, load);
   };
   const draw = () => {
@@ -324,15 +332,15 @@ async function requestsPage(el, { params, mobile }) {
     const f = rows.filter(r => !q || [r.code, r.requester, r.summary, r.project].join(" ").toLowerCase().includes(q));
     $("#cnt").textContent = `${f.length} requests`;
     table($("#tbl"), [{ k: "code", label: "Code", strong: true, render: r => `${esc(r.code)} <span class="chip ${r.kind === "return" ? "info" : "pri"}" style="font-size:.72em;padding:2px 6px">${r.kind === "return" ? "Return" : "Request"}</span>` }, ...(api.can("approvals") ? [{ k: "requester", label: "Requester" }] : []), { k: "summary", label: "Items" },
-      { k: "total_qty", label: "Units", num: true }, { k: "project_code", label: "Project" }, { k: "status", label: "Status", render: r => statusChip(r.status) }, { k: "created_at", label: "Date" }],
+      { k: "total_qty", label: "Units", num: true }, { k: "project_code", label: "Project" }, { k: "status", label: "Status", render: r => statusChip(r.status) }, ...(inlineDetail ? [] : [{ k: "created_at", label: "Date" }])],
       f, { onRow: show, selectedId: sel, empty: tab === "pending" ? "No pending requests 🎉" : "No requests", emptyIcon: "clipboard-check-outline" });
   };
   const load = async () => {
     $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === tab));
     rows = await safe(() => api.get("/requests", { scope: tab })) || [];
     draw();
-    const cur = rows.find(r => r.id === sel) || (!mobile && rows[0]);
-    if (cur && !mobile) show(cur); else if (!mobile) { sel = null; $("#det").innerHTML = `<div class="empty"><span class="mdi mdi-gesture-tap"></span>Select a request to see details</div>`; }
+    const cur = rows.find(r => r.id === sel) || (inlineDetail && rows[0]);
+    if (cur && inlineDetail) show(cur); else if (inlineDetail) { sel = null; $("#det").innerHTML = `<div class="empty"><span class="mdi mdi-gesture-tap"></span>Select a request to see details</div>`; }
   };
   $$("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.t; sel = null; load(); });
   $("#q").oninput = draw;
@@ -437,8 +445,9 @@ async function usersPage(el) {
   const draw = () => {
     const q = $("#q").value.toLowerCase(); const f = rows.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q)); $("#cnt").textContent = `${f.length} records`;
     if (tab === "accounts") table($("#tbl"), [{ k: "full_name", label: "Name", strong: true, render: r => `<div class="row"><div class="avatar" style="width:30px;height:30px;font-size:11px">${initials(r.full_name)}</div>${esc(r.full_name)}</div>` },
-      { k: "username", label: "Email" }, { k: "role", label: "Role", render: r => `${chip(r.role === "admin" ? "Admin" : "User", r.role === "admin" ? "gold" : "info")}${(r.permissions || []).map(x => chip(x, "pri")).join(" ")}` }, { k: "department", label: "Department" },
-      { k: "phone", label: "Phone" }, { k: "is_active", label: "Status", render: r => r.is_active ? chip("Active", "ok") : chip("Awaiting activation", "warn") }, { k: "last_login", label: "Last login", render: r => esc(r.last_login || "never") },
+      { k: "username", label: "Email" }, { k: "role", label: "Role", render: r => `${chip(r.role === "admin" ? "Admin" : "User", r.role === "admin" ? "gold" : "info")}${(r.permissions || []).map(x => chip(x, "pri")).join(" ")}` },
+      ...(innerWidth > 1500 || innerWidth <= 860 ? [{ k: "department", label: "Department" }, { k: "phone", label: "Phone" }] : []),
+      { k: "is_active", label: "Status", render: r => r.is_active ? chip("Active", "ok") : chip("Awaiting activation", "warn") }, { k: "last_login", label: "Last login", render: r => esc(r.last_login || "never") },
       { k: "act", label: "", sort: false, render: r => `${r.is_active ? "" : `<button class="btn sm ok" data-act="${r.id}">Activate</button>`} <button class="btn sm" data-ed="${r.id}"><span class="mdi mdi-pencil-outline"></span></button> <button class="btn sm bad" data-del="${r.id}"><span class="mdi mdi-delete-outline"></span></button>` }], f, { empty: "No accounts" });
     else table($("#tbl"), [{ k: "full_name", label: "Name", strong: true }, { k: "username", label: "Email" }, { k: "question", label: "Question" },
       { k: "answer_matches", label: "Answer", render: r => r.answer_matches ? chip("Correct", "ok") : chip("Wrong", "bad") }, { k: "note", label: "Note" }, { k: "status", label: "Status", render: r => statusChip(r.status) }, { k: "created_at", label: "Date" },
