@@ -26,6 +26,10 @@ SMTP_PASSWORD = os.environ.get("KII_SMTP_PASSWORD", "")
 SMTP_FROM = os.environ.get("KII_SMTP_FROM", "")
 TELEGRAM_TOKEN = os.environ.get("KII_TELEGRAM_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("KII_TELEGRAM_CHAT_ID", "")
+RESEND_API_KEY = os.environ.get("KII_RESEND_API_KEY", "")
+RESEND_FROM = os.environ.get("KII_RESEND_FROM", "KII Store <onboarding@resend.dev>")
+EMAIL_WEBHOOK_URL = os.environ.get("KII_EMAIL_WEBHOOK_URL", "")
+EMAIL_WEBHOOK_SECRET = os.environ.get("KII_EMAIL_WEBHOOK_SECRET", "")
 
 ORG_NAME = "Kurdistan Innovation Institute"
 APP_NAME = "KII Central Store Management System"

@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import os
-import smtplib
 import socket
 import time
 from io import BytesIO
@@ -9,7 +8,6 @@ from pathlib import Path
 
 import qrcode
 from contextlib import asynccontextmanager
-from email.message import EmailMessage
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -17,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 
 from . import __version__
-from .config import APP_NAME, CORS_ORIGINS, DATA_DIR, ENABLE_DOCS, SMTP_FROM, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USERNAME
+from .config import APP_NAME, CORS_ORIGINS, DATA_DIR, ENABLE_DOCS
 from .database import Base, SessionLocal, engine
 from .migrations import migrate
 from .models import User
@@ -27,6 +25,7 @@ from .logging_config import setup_logging
 from .seed import harden_known_default_passwords, seed
 from .services.api_i18n import translate_error
 from .services.backup import backup_database
+from .services.escalation import email_configured, send_email
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
@@ -174,24 +173,16 @@ def create_app() -> FastAPI:
 
     @app.post("/api/test-email")
     def test_email(user: User = Depends(admin_user)):
-        if not (SMTP_HOST and SMTP_FROM):
-            raise HTTPException(400, "Email (SMTP) is not configured on the server")
+        if not email_configured():
+            raise HTTPException(400, "Email is not configured on the server")
         if "@" not in user.username:
             raise HTTPException(400, "Your account username is not an email address")
-        msg = EmailMessage()
-        msg["From"] = SMTP_FROM
-        msg["To"] = user.username
-        msg["Subject"] = "KII Store: test notification"
-        msg.set_content("Email notifications are configured correctly. You will receive password-reset and low-stock alerts at this address.")
         try:
-            with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as smtp:
-                smtp.starttls()
-                if SMTP_USERNAME:
-                    smtp.login(SMTP_USERNAME, SMTP_PASSWORD or "")
-                smtp.send_message(msg)
+            via = send_email(user.username, "KII Store: test notification",
+                             "Email notifications are configured correctly. You will receive password-reset and low-stock alerts at this address.")
         except Exception as exc:
-            raise HTTPException(502, f"SMTP send failed: {exc}")
-        return {"ok": True, "to": user.username}
+            raise HTTPException(502, f"Email send failed: {exc}")
+        return {"ok": True, "to": user.username, "via": via}
 
     @app.get("/api/qr.png")
     def qr_png(data: str = Query(..., max_length=500)):
