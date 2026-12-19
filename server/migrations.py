@@ -67,12 +67,22 @@ def migrate(engine: Engine) -> None:
                     conn.execute(text("UPDATE items SET cost_cents = CAST(round(cost * 100) AS INTEGER)"))
             if "photo_path" not in cols:
                 conn.execute(text("ALTER TABLE items ADD COLUMN photo_path VARCHAR(300) NOT NULL DEFAULT ''"))
+            if "cost" in cols:
+                try:
+                    conn.execute(text("ALTER TABLE items DROP COLUMN cost"))
+                except Exception:
+                    pass
         if "projects" in tables:
             cols = _columns(conn, "projects")
             if "budget_cents" not in cols:
                 conn.execute(text("ALTER TABLE projects ADD COLUMN budget_cents INTEGER NOT NULL DEFAULT 0"))
                 if "budget" in cols:
                     conn.execute(text("UPDATE projects SET budget_cents = CAST(round(budget * 100) AS INTEGER)"))
+            if "budget" in _columns(conn, "projects"):
+                try:
+                    conn.execute(text("ALTER TABLE projects DROP COLUMN budget"))
+                except Exception:
+                    pass
         if "requests" in tables:
             cols = _columns(conn, "requests")
             if "kind" not in cols:
@@ -87,6 +97,11 @@ def migrate(engine: Engine) -> None:
                 conn.execute(text("ALTER TABLE request_lines ADD COLUMN unit_cost_cents INTEGER NOT NULL DEFAULT 0"))
                 if "unit_cost" in cols:
                     conn.execute(text("UPDATE request_lines SET unit_cost_cents = CAST(round(unit_cost * 100) AS INTEGER)"))
+            if "unit_cost" in _columns(conn, "request_lines"):
+                try:
+                    conn.execute(text("ALTER TABLE request_lines DROP COLUMN unit_cost"))
+                except Exception:
+                    pass
         if "users" in tables:
             _create_unique_index_if_clean(conn, "users")
         if "categories" in tables:

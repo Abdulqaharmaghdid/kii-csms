@@ -97,13 +97,17 @@ export const api = {
       sessionStorage.removeItem("kii.token");
     } else {
       sessionStorage.setItem("kii.token", token);
+      sessionStorage.setItem("kii.user", JSON.stringify(user));
       localStorage.removeItem("kii.token");
       localStorage.removeItem("kii.user");
     }
   },
-  clear() { this.bust(); this.token = ""; this.user = null; localStorage.removeItem("kii.token"); localStorage.removeItem("kii.user"); localStorage.removeItem("kii.remember"); sessionStorage.removeItem("kii.token"); },
+  clear() { this.bust(); this.token = ""; this.user = null; localStorage.removeItem("kii.token"); localStorage.removeItem("kii.user"); localStorage.removeItem("kii.remember"); sessionStorage.removeItem("kii.token"); sessionStorage.removeItem("kii.user"); },
 };
-if (!api.token && sessionStorage.getItem("kii.token")) api.token = sessionStorage.getItem("kii.token");
+if (!api.token && sessionStorage.getItem("kii.token")) {
+  api.token = sessionStorage.getItem("kii.token");
+  api.user = JSON.parse(sessionStorage.getItem("kii.user") || "null");
+}
 
 // ---------------- shared request cart (PC + phone) ----------------
 export const cart = {

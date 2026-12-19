@@ -106,7 +106,7 @@ async function inventory(el, { params, go, mobile }) {
       `<div class="location-bin"><b>${esc(r.location)}</b><div class="muted small">${r.items} items · ${num(r.units)} units</div></div>`).join("") || `<div class="empty">No locations yet</div>`}</div>`,
       actions: [{ label: t("common.close"), cls: "primary" }] });
   };
-  const imp = $("#imp", body);
+  const imp = $("#imp");
   if (imp) imp.onclick = () => {
     modal({ title: t("import.title"), icon: "file-upload-outline", wide: true, body: `
       <p class="muted" style="margin-top:0">${t("import.desc")}</p>
@@ -131,7 +131,7 @@ async function inventory(el, { params, go, mobile }) {
         };
       } });
   };
-  const st = $("#stocktake", body);
+  const st = $("#stocktake");
   if (st) st.onclick = async () => {
     const items = await safe(() => api.get("/items", { limit: 1000 })) || [];
     modal({ title: t("feature.stockTake"), icon: "clipboard-list-outline", wide: true, body: `<p class="muted small">Enter physically counted quantities. Blank rows are ignored.</p>
