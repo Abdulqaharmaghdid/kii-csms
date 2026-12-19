@@ -16,7 +16,7 @@ from ..config import (EMAIL_WEBHOOK_SECRET, EMAIL_WEBHOOK_URL, RESEND_API_KEY, R
 
 def _post_json(url: str, payload: dict, headers: dict) -> None:
     req = urllib.request.Request(url, data=json.dumps(payload).encode(),
-                                 headers={"Content-Type": "application/json", **headers})
+                                 headers={"Content-Type": "application/json", "User-Agent": "KIIStore/3.0", **headers})
     with urllib.request.urlopen(req, timeout=10, context=ssl.create_default_context()) as resp:
         resp.read()
 
