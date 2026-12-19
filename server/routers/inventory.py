@@ -1,6 +1,7 @@
+import csv
 import logging
 import re
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
@@ -20,7 +21,7 @@ from ..schemas import CategoryIn, ItemIn, ItemUpdateIn, StockCountIn
 from ..security import admin_user, current_user, permission_user
 from ..serializers import category_out, item_out
 from ..services.activity import audit, notify, notify_admins, regular_users, stamp
-from ..services.exports import render
+from ..services.exports import render, to_xlsx
 from ..services.labels import build_label
 
 router = APIRouter(prefix="/api", tags=["inventory"])
@@ -342,3 +343,132 @@ def delete_item(item_id: int, me: User = Depends(permission_user("inventory")), 
     db.delete(it)
     db.commit()
     return {"ok": True}
+
+# ---------------- Bulk import (Excel / CSV / Google Sheets export) ----------------
+_IMPORT_HEADERS = {
+    "part_number": {"partnumber", "partno", "pn", "code", "barcode", "part", "sku", "itemcode", "partid"},
+    "name": {"name", "item", "itemname", "itemdescription", "description", "title", "material"},
+    "category": {"category", "cat", "group", "type", "section", "categoryname"},
+    "location": {"location", "loc", "shelf", "bin", "place", "store", "storage", "warehouse", "aisle"},
+    "qty": {"qty", "quantity", "stock", "count", "amount", "onhand", "instock", "balance", "stockqty", "available"},
+    "unit": {"unit", "uom", "units", "measure"},
+    "min_qty": {"minqty", "min", "minimum", "minimumqty", "minquantity", "reorderlevel", "reorder"},
+    "supplier": {"supplier", "vendor", "source", "brand", "suppliername"},
+    "cost": {"cost", "price", "unitcost", "unitprice", "costprice", "buyprice", "purchaseprice"},
+    "notes": {"notes", "note", "remarks", "comment", "comments", "remark"},
+}
+_PN_SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/ -]{0,79}$")
+
+
+def _import_rows(data: bytes, filename: str):
+    """Yield (row_number, fields dict) for each data row in an xlsx or csv file."""
+    rows: list[list[str]] = []
+    if filename.lower().endswith((".xlsx", ".xlsm")) or data[:2] == b"PK":
+        from openpyxl import load_workbook
+        ws = load_workbook(BytesIO(data), read_only=True, data_only=True).active
+        for row in ws.iter_rows(values_only=True):
+            rows.append(["" if v is None else str(v).strip() for v in row])
+    else:
+        rows = [[c.strip() for c in r] for r in csv.reader(StringIO(data.decode("utf-8-sig", errors="replace")))]
+    if not rows:
+        raise HTTPException(400, "The file is empty")
+    header = [re.sub(r"[^a-z0-9]+", "", str(h).lower()) for h in rows[0]]
+    cols: dict[str, int] = {}
+    for i, h in enumerate(header):
+        for field, names in _IMPORT_HEADERS.items():
+            if h in names and field not in cols:
+                cols[field] = i
+    if "part_number" not in cols or "name" not in cols:
+        raise HTTPException(400, "The first row must contain 'part_number' and 'name' columns. "
+                            "Download the Excel template for the correct format.")
+    for n, row in enumerate(rows[1:], start=2):
+        if any(row):
+            yield n, {f: (row[i] if i < len(row) else "") for f, i in cols.items()}
+
+
+def _import_int(value: str, field: str) -> int:
+    if not value:
+        return 0
+    try:
+        n = float(value.replace(",", ""))
+    except ValueError:
+        raise ValueError(f"{field} must be a number, got '{value}'")
+    if n < 0:
+        raise ValueError(f"{field} cannot be negative")
+    return int(n)
+
+
+def _import_cost(value: str) -> float:
+    if not value:
+        return 0.0
+    try:
+        n = float(value.replace("$", "").replace(",", "").strip())
+    except ValueError:
+        raise ValueError(f"cost must be a number, got '{value}'")
+    if n < 0:
+        raise ValueError("cost cannot be negative")
+    return n
+
+
+@router.get("/items/import/template")
+def import_template(_: User = Depends(permission_user("inventory"))):
+    headers = ["part_number", "name", "category", "location", "qty", "unit", "min_qty", "supplier", "cost", "notes"]
+    example = [["EL-ARD-UNO", "Arduino Uno R3", "Electronics", "Shelf A-3", 10, "pcs", 2, "RoboShop Erbil", 24.5, "With USB cable"],
+               ["CB-HDMI-2M", "HDMI cable 2m", "Cables", "Drawer B-1", 25, "pcs", 5, "", 3.75, ""]]
+    return Response(to_xlsx("KII Store — item import template", headers, example),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="kii_item_import_template.xlsx"'})
+
+
+@router.post("/items/import")
+def import_items(file: UploadFile = File(...), me: User = Depends(permission_user("inventory")), db: Session = Depends(get_db)):
+    data = file.file.read()
+    if len(data) > 5 * 1024 * 1024:
+        raise HTTPException(400, "File is too large (max 5 MB)")
+    rows = list(_import_rows(data, file.filename or ""))
+    if len(rows) > 2000:
+        raise HTTPException(400, "Too many rows (max 2000)")
+    existing = {pn.lower() for (pn,) in db.execute(select(Item.part_number))}
+    created, skipped, errors = 0, 0, []
+    for n, r in rows:
+        pn = (r.get("part_number") or "").strip()
+        name = (r.get("name") or "").strip()
+        try:
+            if not pn:
+                raise ValueError("part_number is empty")
+            if not name:
+                raise ValueError("name is empty")
+            if not _PN_SAFE.match(pn):
+                raise ValueError("part number must use letters, numbers, spaces, dots, dashes, underscores or slashes")
+            if pn.lower() in existing:
+                skipped += 1
+                continue
+            qty = _import_int(r.get("qty", ""), "qty")
+            min_qty = _import_int(r.get("min_qty", ""), "min_qty")
+            cost = _import_cost(r.get("cost", ""))
+            if qty > 1_000_000 or min_qty > 1_000_000 or cost > 100_000_000:
+                raise ValueError("value exceeds the allowed range")
+            cat_name = (r.get("category") or "").strip()[:120]
+            cat_id = _get_or_create_category(db, cat_name, me).id if cat_name else None
+            it = Item(part_number=pn, name=name[:200], qty=qty, min_qty=min_qty,
+                      unit=((r.get("unit") or "pcs").strip() or "pcs")[:20],
+                      location=(r.get("location") or "")[:120], supplier=(r.get("supplier") or "")[:160],
+                      notes=(r.get("notes") or "")[:5000], category_id=cat_id, created_by_id=me.id)
+            it.cost = cost
+            db.add(it)
+            existing.add(pn.lower())
+            created += 1
+        except ValueError as exc:
+            errors.append({"row": n, "detail": str(exc)})
+    db.flush()
+    audit(db, "inventory", "items_imported",
+          f"{me.full_name} imported {created} items from {file.filename}", me,
+          f"Created: {created} · duplicates skipped: {skipped} · row errors: {len(errors)}")
+    if created:
+        notify_admins(db, "Inventory import completed",
+                      f"{me.full_name} imported {created} new items from {file.filename}. "
+                      f"Skipped {skipped} duplicates; {len(errors)} rows had errors.",
+                      kind="inventory", exclude=me)
+    db.commit()
+    return {"created": created, "skipped": skipped, "errors": errors[:50]}
+

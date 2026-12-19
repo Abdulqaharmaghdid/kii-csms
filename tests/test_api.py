@@ -179,6 +179,21 @@ def test_security_validation_and_request_return_workflow():
     assert client.get(f"/api/items/{item_id}", headers=admin).json()["qty"] == 3
 
     assert client.post("/api/backup", headers=admin).status_code == 200
+
+    # Bulk item import: accepts the template format, skips duplicates, reports bad rows.
+    from openpyxl import Workbook
+    wb = Workbook(); ws = wb.active
+    ws.append(["part_number", "name", "category", "location", "qty", "unit", "min_qty", "supplier", "cost", "notes"])
+    ws.append(["IMP-1", "Imported one", "Imported", "A-1", 5, "pcs", 1, "", 2.5, ""])
+    ws.append(["IMP-2", "Imported two", "Imported", "A-2", 3, "pcs", 0, "", 0, ""])
+    ws.append(["EL-TEST-1", "Duplicate part", "X", "", 1, "pcs", 0, "", 0, ""])
+    ws.append(["BAD!@#", "Invalid part number", "X", "", 1, "pcs", 0, "", 0, ""])
+    buf = __import__("io").BytesIO(); wb.save(buf)
+    imp = client.post("/api/items/import", headers=admin, files={"file": ("items.xlsx", buf.getvalue())})
+    assert imp.status_code == 200, imp.text
+    assert imp.json()["created"] == 2 and imp.json()["skipped"] == 1 and len(imp.json()["errors"]) == 1
+    assert client.get("/api/items/import/template", headers=admin).status_code == 200
+    assert client.get("/api/items/by-code/IMP-1", headers=normal).status_code == 200
     response = client.get("/api/health")
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
@@ -509,7 +524,7 @@ def test_desktop_admin_command_center_is_enabled_in_frontend():
     assert "rows.some(r => r.notes)" in pages_js
     assert "innerWidth > 1500" in pages_js
     assert "const inlineDetail = !mobile && innerWidth > 1500" in pages_js
-    assert "kii-store-v9" in sw
+    assert "kii-store-v10" in sw
     assert "caches.match(e.request).then" in sw
     assert 'class="nav-text"' in (root / "server/web/js/app.js").read_text(encoding="utf-8")
 

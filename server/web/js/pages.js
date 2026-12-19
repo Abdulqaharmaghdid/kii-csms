@@ -74,6 +74,7 @@ async function inventory(el, { params, go, mobile }) {
     <button class="btn" id="exp"><span class="mdi mdi-tray-arrow-down"></span>Export</button>
     <button class="btn" id="cards"><span class="mdi mdi-card-account-details-outline"></span>${t("feature.printCards")}</button>
     <button class="btn" id="locmap"><span class="mdi mdi-map-marker-radius-outline"></span>${t("feature.locations")}</button>
+    ${api.can("inventory") ? `<button class="btn" id="imp"><span class="mdi mdi-file-upload-outline"></span>${t("import.title")}</button>` : ""}
     ${api.can("inventory") ? `<button class="btn" id="stocktake"><span class="mdi mdi-clipboard-list-outline"></span>${t("feature.stockTake")}</button>` : ""}
     ${api.can("inventory") ? `<a class="btn primary" href="#/add-item"><span class="mdi mdi-plus"></span>Add item</a>` : ""}`);
   const catsP = categories(true);
@@ -104,6 +105,31 @@ async function inventory(el, { params, go, mobile }) {
     modal({ title: t("feature.locations"), icon: "map-marker-radius-outline", wide: true, body: `<div class="location-map">${rows.map(r =>
       `<div class="location-bin"><b>${esc(r.location)}</b><div class="muted small">${r.items} items · ${num(r.units)} units</div></div>`).join("") || `<div class="empty">No locations yet</div>`}</div>`,
       actions: [{ label: t("common.close"), cls: "primary" }] });
+  };
+  const imp = $("#imp", body);
+  if (imp) imp.onclick = () => {
+    modal({ title: t("import.title"), icon: "file-upload-outline", wide: true, body: `
+      <p class="muted" style="margin-top:0">${t("import.desc")}</p>
+      <div class="row wrap" style="gap:10px">
+        <button class="btn" id="imtpl"><span class="mdi mdi-microsoft-excel"></span>${t("import.template")}</button>
+        <label class="btn primary"><span class="mdi mdi-upload"></span>${t("import.choose")}<input type="file" id="imfile" accept=".xlsx,.csv" hidden></label></div>
+      <p class="muted small" style="margin:12px 0 0">${t("import.columns")}</p>
+      <p class="muted small" style="margin:4px 0 0">${t("import.gsheets")}</p>
+      <div id="imres"></div>`,
+      actions: [{ label: t("common.close"), cls: "primary" }],
+      onMount: ov => {
+        $("#imtpl", ov).onclick = () => download("/items/import/template", "kii_item_import_template.xlsx");
+        $("#imfile", ov).onchange = async e => {
+          const f = e.target.files[0]; if (!f) return;
+          $("#imres", ov).innerHTML = `<p class="muted small">${t("import.uploading")}</p>`;
+          const r = await safe(() => api.upload("/items/import", f));
+          if (!r) { $("#imres", ov).innerHTML = ""; return; }
+          $("#imres", ov).innerHTML = `<div class="card" style="margin-top:10px"><b>${t("import.result", { created: r.created, skipped: r.skipped })}</b>
+            ${r.errors && r.errors.length ? `<div style="max-height:200px;overflow:auto;margin-top:8px"><table class="t"><thead><tr><th>Row</th><th>Error</th></tr></thead>
+              <tbody>${r.errors.map(x => `<tr><td class="num">${x.row}</td><td>${esc(x.detail)}</td></tr>`).join("")}</tbody></table></div>` : ""}</div>`;
+          if (r.created) { await categories(true); load(); }
+        };
+      } });
   };
   const st = $("#stocktake", body);
   if (st) st.onclick = async () => {
